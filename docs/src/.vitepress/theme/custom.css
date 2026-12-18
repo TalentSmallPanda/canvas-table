@@ -1,0 +1,26 @@
+/* .vitepress/theme/custom.css */
+/* 自定义样式：让 demo 预览在文档中更协调 */
+
+/* demo 预览容器圆角与边框 */
+.vitepress-demo-box {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+/* 让 CanvasTable 在 demo 中自适应宽度 */
+.vitepress-demo-box .canvas-table-demo {
+  width: 100%;
+  overflow: auto;
+}
+
+/* ===== 布局优化：让 demo 内容区域更宽 ===== */
+/* VitePress 默认 .content-container 只有 688px，在宽屏上两侧留白太多。
+   这里把整体布局最大宽度从 1440px 提到 1920px，让内容区更宽。 */
+:root {
+  --vp-layout-max-width: 1920px;
+}
+
+/* 有 aside（右侧目录）时，内容区撑满可用宽度 */
+.VPDoc.has-aside .content-container {
+  max-width: 100% !important;
+}

@@ -1,0 +1,221 @@
+// core/types.ts
+
+import type { FieldCompare } from "ts-toolkits";
+
+// ============ 列配置 ============
+export interface Column<T = any> {
+  key: keyof T | "selection";
+  title: string;
+  width: number;
+  minWidth?: number;
+  maxWidth?: number;
+  fixed?: "left" | "right";
+  sortable?: boolean;
+  draggable?: boolean;
+  editable?: boolean;
+  resizable?: boolean;
+  align?: "left" | "center" | "right";
+  /** 表头对齐方式 */
+  headerAlign?: "left" | "center" | "right";
+  /** 垂直对齐方式 */
+  verticalAlign?: "top" | "middle" | "bottom";
+  renderer?: string; // 渲染器名称，由 RenderEngine 查找
+  rendererParams?: Record<string, any>;
+  sorter?: FieldCompare<T, T[keyof T]>; // 自定义排序 function（与 ts-toolkits 的 FieldCompare 一致：rawValueA, rawValueB, a, b）
+  /** 自定义取值函数，用于渲染时转换原始数据 */
+  valueGetter?: (row: T, rowIndex: number, colIndex: number) => any;
+  /** 自定义格式化函数，仅影响显示文本，不影响排序/编辑 */
+  valueFormatter?: (value: any, row: T, rowIndex: number, colIndex: number) => string;
+  /** 自定义单元格样式 */
+  cellStyle?: (value: any, row: T, rowIndex: number, colIndex: number) => CellStyle | undefined;
+  /** 是否可筛选 */
+  filterable?: boolean;
+  /** 筛选器类型 */
+  filterType?: "text" | "select" | "number" | "date" | "custom";
+  /** 筛选选项（用于 select 类型） */
+  filterOptions?: { label: string; value: any }[];
+  /**
+   * 自定义筛选器渲染。
+   * 返回类型为框架无关的 unknown，由各适配层（React/Vue）通过类型扩展或断言确定具体节点类型。
+   * 例如 React 适配层可声明为 (props) => React.ReactNode。
+   */
+  filterRenderer?: (props: FilterCellProps<T>) => unknown;
+  /** 自定义筛选函数 */
+  filterFn?: (rowValue: any, filterValue: any, row: T) => boolean;
+}
+
+/** 单元格样式 */
+export interface CellStyle {
+  color?: string;
+  background?: string;
+  fontWeight?: string;
+  fontStyle?: string;
+  fontSize?: string;
+}
+
+// ============ 单元格坐标 ============
+export interface CellPosition {
+  rowIndex: number;
+  colIndex: number;
+}
+
+// ============ 区域 ============
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+// ============ 合并单元格 ============
+export interface MergeCell {
+  row: number;
+  col: number;
+  rowSpan: number;
+  colSpan: number;
+}
+
+// ============ 滚动状态 ============
+export interface ScrollState {
+  scrollTop: number;
+  scrollLeft: number;
+  clientWidth: number;
+  clientHeight: number;
+}
+
+// ============ 表格完整状态 ============
+export interface TableState<T = any> {
+  // 数据
+  rawData: T[];
+  processedData: T[]; // 排序/过滤/树形展开后
+
+  // 列
+  columns: Column<T>[];
+
+  // 排序
+  sortKey: string | null;
+  sortDir: "asc" | "desc" | null;
+
+  // 筛选
+  filters: Record<string, any>; // { columnKey: filterValue }
+
+  // 选择（行选中：驱动行高亮，与 checkbox 勾选解耦）
+  selectedRowKeys: Set<any>;
+
+  // 勾选（checkbox 勾选态：独立于行选中，由 CheckboxPlugin / 外部 API 驱动）
+  checkedRowKeys: Set<any>;
+
+  // 悬停
+  hoveredRowIndex: number | null;
+  hoveredColIndex: number | null;
+
+  // 聚焦单元格（键盘导航）
+  focusedCell: CellPosition | null;
+
+  // 编辑态
+  editingCell: CellPosition | null;
+  editingValue: string;
+
+  // 展开的行（树形）
+  expandedRowKeys: Set<any>;
+
+  // 列拖拽
+  dragging: {
+    sourceIndex: number;
+    currentX: number;
+    targetIndex: number;
+    count?: number; // 拖拽的列数，默认 1
+    dragTitle?: string; // 拖拽显示的标题
+  } | null;
+
+  // 滚动
+  scroll: ScrollState;
+
+  // 合并
+  mergedCells: MergeCell[];
+
+  // 合计行
+  summaryRow: Record<string, any> | null;
+}
+
+// ============ 筛选器配置 ============
+export interface FilterCellProps<T = any> {
+  column: Column<T>;
+  value: any;
+  onChange: (value: any) => void;
+}
+
+// ============ 状态变更动作 ============
+export type TableAction<T = any> =
+  | { type: "SET_DATA"; data: T[] }
+  | { type: "SET_COLUMNS"; columns: Column<T>[] }
+  | { type: "SET_SORT"; key: string | null; dir: "asc" | "desc" | null }
+  | { type: "SET_FILTER"; key: string; value: any }
+  | { type: "CLEAR_FILTER"; key?: string }
+  | { type: "CLEAR_ALL_FILTER" }
+  | { type: "SET_HOVER"; rowIndex: number | null; colIndex: number | null }
+  | { type: "TOGGLE_SELECT"; rowKey: any }
+  | { type: "SELECT_ROW"; rowKey: any }
+  | { type: "SELECT_ALL"; rowKeys: any[] }
+  | { type: "CLEAR_SELECT" }
+  | { type: "TOGGLE_CHECK"; rowKey: any }
+  | { type: "CHECK_ALL"; rowKeys: any[] }
+  | { type: "CLEAR_CHECK" }
+  | { type: "SET_FOCUSED_CELL"; cell: CellPosition | null }
+  | { type: "START_EDIT"; cell: CellPosition; value: string }
+  | { type: "UPDATE_EDIT_VALUE"; value: string }
+  | { type: "COMMIT_EDIT" }
+  | { type: "CANCEL_EDIT" }
+  | { type: "TOGGLE_EXPAND"; rowKey: any }
+  | { type: "SET_SCROLL"; scroll: ScrollState }
+  | { type: "START_DRAG"; sourceIndex: number; x: number; count?: number; dragTitle?: string }
+  | { type: "UPDATE_DRAG"; x: number; targetIndex: number }
+  | { type: "END_DRAG" }
+  | { type: "RESIZE_COLUMN"; colIndex: number; width: number }
+  | { type: "REORDER_COLUMNS"; fromIndex: number; toIndex: number; count?: number }
+  | { type: "SET_MERGED_CELLS"; cells: MergeCell[] }
+  | { type: "SET_SUMMARY_ROW"; summaryRow: Record<string, any> | null }
+  | { type: "BATCH"; actions: TableAction<T>[] };
+
+// core/types.ts  追加
+
+/**
+ * 列分组节点（可递归嵌套）
+ * 叶子节点就是普通 Column，分组节点有 children
+ */
+export interface ColumnGroup<T = any> {
+  title: string;
+  key?: string; // 可选，用于标识
+  headerAlign?: "left" | "center" | "right";
+  children: ColumnNode<T>[];
+  // 以下由系统计算填充，用户无需传入
+  _depth?: number; // 该分组所在层级
+  _width?: number; // 该分组横跨的总宽度
+  _colSpan?: number; // 横跨的叶子列数
+}
+
+export type ColumnNode<T = any> = Column<T> | ColumnGroup<T>;
+
+/**
+ * 判断是否为分组节点
+ */
+export function isColumnGroup<T>(node: ColumnNode<T>): node is ColumnGroup<T> {
+  return "children" in node && Array.isArray(node.children);
+}
+
+/**
+ * 扁平化后的表头单元格信息（用于渲染）
+ */
+export interface HeaderCell<T = any> {
+  title: string;
+  x: number; // 屏幕 x
+  y: number; // 屏幕 y（第几层 * headerRowHeight）
+  width: number; // 横跨宽度
+  height: number; // 纵跨高度（叶子列可能跨多层）
+  colSpan: number;
+  rowSpan: number;
+  depth: number; // 所在层级
+  isLeaf: boolean;
+  column?: Column<T>; // 叶子节点才有
+  headerAlign?: "left" | "center" | "right";
+}

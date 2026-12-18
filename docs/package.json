@@ -1,0 +1,26 @@
+{
+  "name": "canvas-table-docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CanvasTable 文档站点（VitePress + vitepress-demo-plugin，支持 React/Vue Demo 预览）",
+  "scripts": {
+    "dev": "vitepress dev src",
+    "build": "vitepress build src",
+    "preview": "vitepress preview src"
+  },
+  "dependencies": {
+    "ant-design-vue": "^4.2.6",
+    "antd": "^6.7.2",
+    "canvas-table-react": "workspace:*",
+    "canvas-table-vue": "workspace:*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vitepress": "^1.6.0",
+    "vitepress-demo-plugin": "^1.8.1"
+  }
+}
