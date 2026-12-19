@@ -23,9 +23,17 @@
       }
     }
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TalentSmallPanda/canvas-table.git",
+    "directory": "packages/react"
+  },
+  "homepage": "https://github.com/TalentSmallPanda/canvas-table#readme",
+  "bugs": "https://github.com/TalentSmallPanda/canvas-table/issues",
   "sideEffects": false,
   "scripts": {
     "build": "tsup src/index.ts --format esm,cjs --dts --clean --sourcemap --external react,react-dom,canvas-table-core",
+    "prepublishOnly": "pnpm build",
     "dev": "tsup src/index.ts --format esm,cjs --dts --watch --external react,react-dom,canvas-table-core",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src --ext .ts,.tsx",

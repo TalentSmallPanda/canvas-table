@@ -23,9 +23,17 @@
       }
     }
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TalentSmallPanda/canvas-table.git",
+    "directory": "packages/vue"
+  },
+  "homepage": "https://github.com/TalentSmallPanda/canvas-table#readme",
+  "bugs": "https://github.com/TalentSmallPanda/canvas-table/issues",
   "sideEffects": false,
   "scripts": {
     "build": "vite build",
+    "prepublishOnly": "pnpm build",
     "dev": "vite build --watch",
     "typecheck": "vue-tsc --noEmit",
     "lint": "eslint src --ext .ts,.vue",

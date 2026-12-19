@@ -10,6 +10,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
  * @type {import('vitepress').UserConfig<import('vitepress').DefaultTheme.Config>}
  */
 export default defineConfig({
+  // GitHub Pages 项目站部署在 /canvas-table/ 子路径下
+  base: "/canvas-table/",
   title: "CanvasTable",
   description: "高性能 Canvas 表格组件库 — 框架无关核心引擎 + React/Vue 适配层",
 

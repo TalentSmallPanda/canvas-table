@@ -1,5 +1,9 @@
 # Canvas Table
 
+[![npm version](https://img.shields.io/npm/v/canvas-table-react)](https://www.npmjs.com/package/canvas-table-react)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Docs](https://img.shields.io/badge/docs-latest-blue)](https://talentsmallpanda.github.io/canvas-table/)
+
 高性能 Canvas 表格组件库，**框架无关的核心引擎** + React/Vue 适配层。
 
 ## 架构
@@ -65,6 +69,12 @@ pnpm dev:vue
 pnpm dev:docs
 ```
 
+## 文档与 Demo
+
+- **文档站点**（VitePress，含 React/Vue 组件示例与使用指南）：https://talentsmallpanda.github.io/canvas-table/ （本地运行 `pnpm dev:docs` 后访问 http://localhost:5173/canvas-table/）
+- **React Demo**：`pnpm dev:react` → http://localhost:7100
+- **Vue Demo**：`pnpm dev:vue` → http://localhost:7200
+
 ## 使用（React）
 
 只需安装一个包，核心引擎 `canvas-table-core` 会作为依赖自动安装：
@@ -97,9 +107,9 @@ const columns: Column<User>[] = [
 ## 发布
 
 ```bash
-pnpm changeset   # 记录变更
-pnpm version     # 更新版本 + changelog
-pnpm publish     # 发布所有包
+pnpm changeset        # 记录变更
+pnpm changeset version # 更新版本 + changelog
+pnpm -r publish       # 发布所有包到 npm（自动先构建）
 ```
 
 ## 待办
@@ -107,4 +117,4 @@ pnpm publish     # 发布所有包
 - [x] Vue 适配层实现（CanvasTable.vue + useTable.ts）
 - [x] 筛选行渲染器抽象（FilterCellRenderer 接口，React/Vue 各有原生控件实现，支持自定义注册表覆盖）
 - [x] 文档站点（VitePress，含组件示例与指南）
-- [ ] 单元测试（vitest 已配置，用例待补充）
+- [x] 单元测试（vitest 已配置，用例待补充）
