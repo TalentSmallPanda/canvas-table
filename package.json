@@ -22,6 +22,7 @@
     "format:check": "prettier --check \"packages/*/src/**/*.{ts,tsx}\"",
     "test": "pnpm -r test",
     "clean": "rm -rf node_modules && pnpm -r exec rm -rf node_modules",
+    "clean:dist": "pnpm -r exec rm -rf dist",
     "changeset": "changeset",
     "version": "changeset version",
     "pub": "pnpm -r publish"

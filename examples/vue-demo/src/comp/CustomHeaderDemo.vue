@@ -3,13 +3,18 @@
 -->
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { Button, Descriptions, DescriptionsItem, Drawer, Modal } from "ant-design-vue";
 import { CanvasTable } from "canvas-table-vue";
-import type { ColumnNode, HeaderCellProps, HeaderHitArea } from "canvas-table-vue";
+import type { ColumnNode, HeaderCellProps, HeaderClickPayload, HeaderHitArea } from "canvas-table-vue";
 import { generateStudents, Student } from "../const";
 
 const data = ref<Student[]>(generateStudents(20));
 // 一级表头"成绩"分组是否折叠（隐藏两个二级表头）
 const collapsed = ref(false);
+// 按钮A：打开 Modal 弹窗
+const modalOpen = ref(false);
+// 按钮B：打开 Drawer 抽屉
+const drawerOpen = ref(false);
 
 // 折叠按钮布局（相对分组表头左上角，画在右侧）
 const toggleBtn = { x: 0, y: 0, width: 24, height: 24 };
@@ -73,8 +78,8 @@ function nameHeaderRenderer(ctx: CanvasRenderingContext2D, { x, y }: HeaderCellP
     ctx.fillText(label, x + btn.x + btn.width / 2, y + btn.y + btn.height / 2);
     ctx.restore();
   };
-  drawBtn(btnA, "按钮A", "#1890ff");
-  drawBtn(btnB, "按钮B", "#52c41a");
+  drawBtn(btnA, "弹窗", "#1890ff");
+  drawBtn(btnB, "抽屉", "#52c41a");
 }
 
 // "姓名"列表头命中区域：声明两个按钮为可点击区域
@@ -98,21 +103,26 @@ function groupHeaderHitAreas({ width }: HeaderCellProps<Student>): HeaderHitArea
   ];
 }
 
-// 表头点击：命中折叠按钮时切换折叠状态；命中按钮A/B 时打印
-function handleHeaderClick({ area }: { area: HeaderHitArea | null }) {
-  if (area && area.id === "toggle") {
-    collapsed.value = !collapsed.value;
-  } else if (area && (area.id === "btnA" || area.id === "btnB")) {
-    console.log("[CustomHeader] 表头按钮点击:", area.id);
+// 表头点击：命中折叠按钮时切换折叠状态；按钮A 打开弹窗，按钮B 打开抽屉
+function handleHeaderClick({ area }: HeaderClickPayload<Student>) {
+  if (!area) return;
+  switch (area.id) {
+    case "toggle":
+      collapsed.value = !collapsed.value;
+      break;
+    case "btnA":
+      modalOpen.value = true;
+      break;
+    case "btnB":
+      drawerOpen.value = true;
+      break;
   }
 }
 
 // 动态构建列：折叠时隐藏两个二级表头（用占位列保持分组宽度）
 const columnNodes = computed<ColumnNode<Student>[]>(() => {
   const scoreChildren: ColumnNode<Student>[] = collapsed.value
-    ? ([
-        { key: "__collapsed", title: "", width: 240, sortable: false, draggable: false, resizable: false },
-      ] as ColumnNode<Student>[])
+    ? [{ key: "chinese", title: "语文", width: 120 }]
     : [
         { key: "chinese", title: "语文", width: 120 },
         { key: "math", title: "数学", width: 120 },
@@ -148,12 +158,24 @@ const columnNodes = computed<ColumnNode<Student>[]>(() => {
       点击由 <code>@header-click</code> 回调处理
     </p>
 
-    <CanvasTable
-      :columns="columnNodes"
-      :data="data"
-      row-key="id"
-      :height="450"
-      :on-header-click="handleHeaderClick"
-    />
+    <CanvasTable :columns="columnNodes" :data="data" row-key="id" :height="450" :on-header-click="handleHeaderClick" />
+
+    <!-- 按钮A：Modal 弹窗 -->
+    <Modal v-model:open="modalOpen" title="表头按钮 A" @cancel="modalOpen = false">
+      <p>这是通过表头自定义按钮（headerRenderer + headerHitAreas）触发的 Modal 弹窗。</p>
+      <p style="color: #888; font-size: 13px">点击「姓名」列表头中的蓝色按钮试试。</p>
+      <template #footer>
+        <Button @click="modalOpen = false">关闭</Button>
+      </template>
+    </Modal>
+
+    <!-- 按钮B：Drawer 抽屉 -->
+    <Drawer title="列信息" v-model:open="drawerOpen" :width="320">
+      <Descriptions :column="1" size="small" bordered>
+        <DescriptionsItem label="数据行数">{{ data.length }}</DescriptionsItem>
+        <DescriptionsItem label="列数">{{ columnNodes.length }}</DescriptionsItem>
+        <DescriptionsItem label="成绩分组">{{ collapsed ? "已折叠" : "已展开" }}</DescriptionsItem>
+      </Descriptions>
+    </Drawer>
   </div>
 </template>

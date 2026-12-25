@@ -19,10 +19,7 @@ module.exports = {
     "@typescript-eslint/no-unsafe-call": 0,
     "@typescript-eslint/unbound-method": 0,
     "@typescript-eslint/no-misused-promises": "off",
-    "@typescript-eslint/no-unused-vars": [
-      "error",
-      { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
-    ],
+    "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
     "react/react-in-jsx-scope": 0, // 0-off，1-warn，2-error
   },
   settings: {

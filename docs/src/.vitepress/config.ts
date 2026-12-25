@@ -66,7 +66,7 @@ export default defineConfig({
             { text: "基础用法", link: "/components/vue/basic" },
             { text: "可编辑", link: "/components/vue/editable" },
             { text: "多级表头", link: "/components/vue/group-header" },
-            // { text: "自定义表头", link: "/components/vue/custom-header" },
+            { text: "自定义表头", link: "/components/vue/custom-header" },
             { text: "单元格合并", link: "/components/vue/merge-cell" },
             { text: "树形表格", link: "/components/vue/tree" },
             { text: "合计行", link: "/components/vue/summary-row" },

@@ -4,7 +4,7 @@ CanvasTable 支持通过 `headerRenderer` 在表头单元格内绘制自定义�
 
 ## 自定义表头
 
-<demo react="../../../../examples/react-demo/src/comp/CustomHeaderDemo.tsx" title="自定义表头" description="headerRenderer 绘制按钮 + headerHitAreas 声明可点击区域 + onHeaderClick 处理点击 + 列分组折叠/展开" />
+<demo react="../../../../examples/react-demo/src/comp/CustomHeaderDemo.tsx" title="自定义表头" description="headerRenderer 绘制按钮 + headerHitAreas 声明可点击区域 + onHeaderClick 打开 Modal/Drawer + 列分组折叠/展开" />
 
 ## 使用方式
 
@@ -36,8 +36,8 @@ const headerRenderer = (ctx: CanvasRenderingContext2D, { x, y }: HeaderCellProps
     ctx.fillText(label, x + btn.x + btn.width / 2, y + btn.y + btn.height / 2);
     ctx.restore();
   };
-  drawBtn(btnA, "按钮A", "#1890ff");
-  drawBtn(btnB, "按钮B", "#52c41a");
+  drawBtn(btnA, "弹窗", "#1890ff");
+  drawBtn(btnB, "抽屉", "#52c41a");
 };
 
 // 3. 命中区域：声明两个按钮为可点击区域
@@ -46,10 +46,19 @@ const headerHitAreas = (): HeaderHitArea[] => [
   { id: "btnB", ...btnB },
 ];
 
-// 4. 表头点击：命中自定义按钮区域时触发不同逻辑
+// 4. 表头点击：switch 分发不同区域的交互（打开弹窗 / 抽屉等）
+const [modalOpen, setModalOpen] = useState(false);
+const [drawerOpen, setDrawerOpen] = useState(false);
+
 const handleHeaderClick = ({ area }: HeaderClickPayload<Row>) => {
-  if (area && (area.id === "btnA" || area.id === "btnB")) {
-    console.log("表头按钮点击:", area.id);
+  if (!area) return;
+  switch (area.id) {
+    case "btnA":
+      setModalOpen(true); // 打开 Modal 弹窗
+      break;
+    case "btnB":
+      setDrawerOpen(true); // 打开 Drawer 抽屉
+      break;
   }
 };
 
