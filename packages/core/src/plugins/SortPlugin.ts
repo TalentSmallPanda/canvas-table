@@ -7,8 +7,9 @@ export class SortPlugin<T extends Record<string, any>> implements Plugin<T> {
   private unsubscribers: (() => void)[] = [];
 
   install(ctx: PluginContext<T>) {
-    const unsub = ctx.eventBus.on("header:click", ({ column }) => {
+    const unsub = ctx.eventBus.on("header:click", ({ column, area }) => {
       if (column.sortable === false) return;
+      if (area?.id !== "sort") return;
 
       const state = ctx.store.getState();
       let nextKey: string | null = column.key as string;

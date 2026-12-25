@@ -1,6 +1,7 @@
 // plugins/ClipboardPlugin.ts
 
 import { Plugin, PluginContext } from "./Plugin";
+import { isCheckboxColumn } from "./checkbox";
 
 /**
  * 复制配置
@@ -67,8 +68,8 @@ export class ClipboardPlugin<T extends Record<string, any>> implements Plugin<T>
     if (!this.ctx) return null;
 
     const { processedData, columns, selectedRowKeys, focusedCell } = state;
-    // 复制时排除功能列（selection 列）
-    const dataCols = columns.filter((c) => c.key !== "selection");
+    // 复制时排除功能列（checkbox 列）
+    const dataCols = columns.filter((c) => !isCheckboxColumn(c));
     if (dataCols.length === 0) return null;
 
     const format = this.config.formatCell ?? ((value: any) => String(value ?? ""));
@@ -87,7 +88,7 @@ export class ClipboardPlugin<T extends Record<string, any>> implements Plugin<T>
     if (!rows && focusedCell) {
       const col = columns[focusedCell.colIndex];
       const row = processedData[focusedCell.rowIndex];
-      if (col && col.key !== "selection" && row) {
+      if (col && !isCheckboxColumn(col) && row) {
         singleCell = { row, colKey: col.key };
       }
     }

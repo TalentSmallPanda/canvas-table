@@ -17,7 +17,6 @@ const columnNodes: ColumnNode<Student>[] = [
     width: 45,
     fixed: "left",
     sortable: false,
-    renderer: "checkbox",
   },
   { key: "id", title: "ID", width: 70, fixed: "left" },
   { key: "name", title: "A-学生姓名", width: 150 },
@@ -57,6 +56,14 @@ function handleSortChange(key: string | null, dir: string | null) {
       文科成绩（语文、英语）/ 理科成绩（数学、理综→物理/化学）/ 无分组列自动纵向跨满
     </p>
 
-    <CanvasTable :columns="columnNodes" :data="data" row-key="id" :height="450" :on-sort-change="handleSortChange" />
+    <CanvasTable
+      :columns="columnNodes"
+      :data="data"
+      row-key="id"
+      :height="450"
+      :on-sort-change="handleSortChange"
+      :row-check="true"
+      :header-checkbox="true"
+    />
   </div>
 </template>

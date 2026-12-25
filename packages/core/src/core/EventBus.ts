@@ -1,6 +1,6 @@
 // core/EventBus.ts
 
-import { CellPosition, Column } from "./types";
+import { CellPosition, Column, HeaderHitArea, Rect } from "./types";
 
 export type TableEventType =
   // 鼠标原始事件（由 MouseHandler 派发）
@@ -13,7 +13,6 @@ export type TableEventType =
   | "mouse:leave"
   // 语义事件（由插件或 MouseHandler 派发）
   | "header:click"
-  | "header:checkbox-click"
   | "header:dblclick"
   | "cell:click"
   | "cell:dblclick"
@@ -29,6 +28,7 @@ export type TableEventType =
   | "sort:change"
   | "selection:change"
   | "check:change"
+  | "checkbox:toggle"
   | "column:resize"
   | "column:reorder"
   | "edit:commit"
@@ -42,10 +42,16 @@ export interface TableEventPayload {
   "mouse:dblclick": { x: number; y: number; rawEvent: MouseEvent; cell?: CellPosition };
   "mouse:contextmenu": { x: number; y: number; rawEvent: MouseEvent; cell?: CellPosition };
   "mouse:leave": Record<string, never>;
-  "header:click": { colIndex: number; column: Column };
-  "header:checkbox-click": { colIndex: number; column: Column };
+  "header:click": { colIndex: number; column: Column; area: HeaderHitArea | null; cellRect: Rect };
   "header:dblclick": { colIndex: number; column: Column };
-  "cell:click": { rowIndex: number; colIndex: number; row: any; column: Column };
+  "cell:click": {
+    rowIndex: number;
+    colIndex: number;
+    row: any;
+    column: Column;
+    area: HeaderHitArea | null;
+    cellRect: Rect;
+  };
   "cell:dblclick": { rowIndex: number; colIndex: number; row: any; column: Column };
   "cell:hover": { rowIndex: number; colIndex: number };
   "cell:contextmenu": { rowIndex: number; row: any; x: number; y: number };
@@ -56,6 +62,7 @@ export interface TableEventPayload {
   "sort:change": { key: string | null; dir: "asc" | "desc" | null };
   "selection:change": { selectedKeys: Set<any> };
   "check:change": { checkedKeys: Set<any> };
+  "checkbox:toggle": { row: any; column: Column; checkedKey: string; checked: boolean };
   "column:resize": { colIndex: number; width: number };
   "column:reorder": { fromIndex: number; toIndex: number; count: number };
   "edit:commit": { rowIndex: number; colIndex: number; oldValue: any; newValue: string };

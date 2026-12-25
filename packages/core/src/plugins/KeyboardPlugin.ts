@@ -1,6 +1,7 @@
 // plugins/KeyboardPlugin.ts
 
 import { Plugin, PluginContext } from "./Plugin";
+import { isCheckboxColumn } from "./checkbox";
 
 /** 空格键在 selection 列的行为 */
 export type SpaceAction = "check" | "select" | "none";
@@ -71,7 +72,7 @@ export class KeyboardPlugin<T extends Record<string, any>> implements Plugin<T> 
 
       if (e.key === "Enter" && !state.editingCell) {
         const col = state.columns[focusedCell.colIndex];
-        if (col && col.editable !== false && col.key !== "selection") {
+        if (col && col.editable !== false && !isCheckboxColumn(col)) {
           const row = state.processedData[focusedCell.rowIndex];
           ctx.store.dispatch({
             type: "START_EDIT",
@@ -87,21 +88,20 @@ export class KeyboardPlugin<T extends Record<string, any>> implements Plugin<T> 
         const row = state.processedData[focusedCell.rowIndex];
         const rowKey = ctx.store.getConfig().rowKey;
 
-        if (col.key === "selection") {
+        if (col.renderer === "checkbox") {
           // checkbox 列：按 spaceAction 处理（勾选/选中/不响应）
           if (this.spaceAction === "none") return;
           e.preventDefault();
-          if (this.spaceAction === "select") {
-            ctx.store.dispatch({ type: "TOGGLE_SELECT", rowKey: row[rowKey] });
-            ctx.eventBus.emit("selection:change", {
-              selectedKeys: ctx.store.getState().selectedRowKeys,
-            });
-          } else {
-            ctx.store.dispatch({ type: "TOGGLE_CHECK", rowKey: row[rowKey] });
-            ctx.eventBus.emit("check:change", {
-              checkedKeys: ctx.store.getState().checkedRowKeys,
-            });
-          }
+
+          // 统一派发 cell:click + area（模拟点击 checkbox），由 CheckboxPlugin 处理
+          ctx.eventBus.emit("cell:click", {
+            rowIndex: focusedCell.rowIndex,
+            colIndex: focusedCell.colIndex,
+            row,
+            column: col,
+            area: { id: "checkbox", x: 0, y: 0, width: col.width, height: 0 },
+            cellRect: { x: 0, y: 0, width: col.width, height: 0 },
+          });
         } else if (this.rowSelection) {
           // 非 checkbox 列：行选中开启时切换选中
           e.preventDefault();

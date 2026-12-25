@@ -1,6 +1,6 @@
 // canvas-table-vue 统一导出
 export { default as CanvasTable } from "./CanvasTable.vue";
-export type { RowSelectionConfig } from "./CanvasTable.vue";
+export type { HeaderClickPayload, RowSelectionConfig } from "./CanvasTable.vue";
 export { useTable } from "./useTable";
 export type { UseTableOptions, UseTableResult } from "./useTable";
 

@@ -86,7 +86,7 @@ core.use(new RowNumberPlugin());
 | 插件 | name | 职责 | 监听事件 | 派发事件 |
 |---|---|---|---|---|
 | `SortPlugin` | `sort` | 表头点击排序（asc → desc → 取消） | `header:click` | `sort:change` |
-| `CheckboxPlugin` | `checkbox` | checkbox 勾选（独立于行选中）；`headerCheckbox` 开启时响应表头全选 | `cell:click`、`header:checkbox-click` | `check:change` |
+| `CheckboxPlugin` | `checkbox` | checkbox 勾选（独立于行选中）；`headerCheckbox` 开启时响应表头全选 | `cell:click`、`header:click`（`area.id === "checkbox"`） | `check:change` |
 | `SelectionPlugin` | `selection` | 行选中（点行任意单元格高亮，传 `rowSelection` 时自动启用） | `cell:click` 等 | `selection:change` |
 | `EditPlugin` | `edit` | 双击进入编辑、提交/取消 | `cell:dblclick` | `edit:commit` |
 | `KeyboardPlugin` | `keyboard` | 方向键导航、Enter 编辑、空格键勾选/选中 | 键盘事件 | `state:changed` |

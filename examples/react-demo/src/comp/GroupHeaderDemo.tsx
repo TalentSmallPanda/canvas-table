@@ -15,11 +15,10 @@ export function GroupHeaderDemo() {
       width: 45,
       fixed: "left",
       sortable: false,
-      renderer: "checkbox",
     },
     { key: "id", title: "ID", width: 70, fixed: "left" },
     { key: "name", title: "A-学生姓名", width: 150 },
-    { key: "class", title: "A-所在班级", width: 80 },
+    { key: "class", title: "A-所在班级", width: 150 },
     {
       title: "B-文科组",
       children: [
@@ -56,6 +55,8 @@ export function GroupHeaderDemo() {
         rowKey="id"
         height={450}
         onSortChange={(key, dir) => console.log("[GroupHeader] sort:", key, dir)}
+        rowCheck
+        headerCheckbox
       />
     </div>
   );

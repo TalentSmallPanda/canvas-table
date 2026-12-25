@@ -1,6 +1,7 @@
 // 导出所有 Demo 组件
 
 export { default as BasicDemo } from "./BasicDemo.vue";
+export { default as CustomHeaderDemo } from "./CustomHeaderDemo.vue";
 export { default as CustomRendererDemo } from "./CustomRendererDemo.vue";
 export { default as DesignPatternsDemo } from "./DesignPatternsDemo.vue";
 export { default as DynamicDataDemo } from "./DynamicDataDemo.vue";

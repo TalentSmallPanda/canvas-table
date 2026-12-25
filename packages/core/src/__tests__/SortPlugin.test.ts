@@ -23,7 +23,7 @@ describe("SortPlugin", () => {
   });
 
   function clickHeader(colIndex: number) {
-    setup.eventBus.emit("header:click", { colIndex, column: COLS[colIndex] });
+    setup.eventBus.emit("header:click", { colIndex, column: COLS[colIndex], area: { id: "sort", x: 0, y: 0, width: 20, height: 30 }, cellRect: { x: 0, y: 0, width: 0, height: 0 } });
   }
 
   it("首次点击：asc", () => {
@@ -66,7 +66,7 @@ describe("SortPlugin", () => {
     clickHeader(0);
     // 点击另一列（即使它 sortable: false，插件只检查 sortable === false）
     const otherCol: Column<Row> = { key: "name", title: "姓名", width: 120 };
-    setup.eventBus.emit("header:click", { colIndex: 1, column: otherCol });
+    setup.eventBus.emit("header:click", { colIndex: 1, column: otherCol, area: { id: "sort", x: 0, y: 0, width: 20, height: 30 }, cellRect: { x: 0, y: 0, width: 0, height: 0 } });
 
     const s = setup.store.getState();
     expect(s.sortKey).toBe("name");
@@ -95,7 +95,7 @@ describe("SortPlugin", () => {
     plugin.install(fresh.ctx);
     plugin.destroy();
 
-    fresh.eventBus.emit("header:click", { colIndex: 0, column: COLS[0] });
+    fresh.eventBus.emit("header:click", { colIndex: 0, column: COLS[0], area: { id: "sort", x: 0, y: 0, width: 20, height: 30 }, cellRect: { x: 0, y: 0, width: 0, height: 0 } });
 
     expect(fresh.store.getState().sortKey).toBeNull();
   });

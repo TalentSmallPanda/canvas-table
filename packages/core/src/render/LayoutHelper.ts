@@ -74,13 +74,40 @@ export class LayoutHelper<T extends Record<string, any>> {
 
   /** 设置列定义 */
   setColumnNodes(nodes: ColumnNode<T>[]) {
-    this.columnNodes = nodes;
-    this.maxHeaderDepth = this.groupResolver.getMaxDepth(nodes);
+    this.columnNodes = this.normalizeNodesOrder(nodes);
+    this.maxHeaderDepth = this.groupResolver.getMaxDepth(this.columnNodes);
 
     // ★ 关键：每次设置节点时，必须立即同步一次顺序
     // 否则 React 重渲染传入原始 nodes 会覆盖掉我们之前同步好的顺序
     this.syncColumnNodesOrder();
     this.headerCellsCache = null;
+  }
+
+  /**
+   * 按 fixed 归一化节点顺序：left(0) → 无固定(1) → right(2)。
+   * 分组节点的 rank 取其所有叶子中最大的 rank（保证整组不被拆到固定列之前），
+   * 每一层递归排序。JS sort 为稳定排序，同 rank 保持原相对顺序。
+   */
+  private normalizeNodesOrder(nodes: ColumnNode<T>[]): ColumnNode<T>[] {
+    const rank = (n: ColumnNode<T>): number => {
+      if (isColumnGroup(n)) {
+        let max = 0;
+        for (const child of n.children) {
+          const r = rank(child);
+          if (r > max) max = r;
+        }
+        return max;
+      }
+      return n.fixed === "left" ? 0 : n.fixed === "right" ? 2 : 1;
+    };
+    const sort = (list: ColumnNode<T>[]) => {
+      list.sort((a, b) => rank(a) - rank(b));
+      for (const n of list) {
+        if (isColumnGroup(n)) sort(n.children);
+      }
+    };
+    sort(nodes);
+    return nodes;
   }
 
   /** 获取最大表头深度 */

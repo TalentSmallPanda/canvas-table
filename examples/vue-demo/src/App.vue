@@ -6,6 +6,7 @@ import { ref } from "vue";
 import { Tabs, Tag } from "ant-design-vue";
 import {
   BasicDemo,
+  CustomHeaderDemo,
   CustomRendererDemo,
   DesignPatternsDemo,
   DynamicDataDemo,
@@ -24,6 +25,7 @@ const activeKey = ref("tree");
 const demos = [
   { key: "basic", label: "📋 基础表格", component: BasicDemo },
   { key: "custom-renderer", label: "🎨 自定义渲染器", component: CustomRendererDemo },
+  { key: "custom-header", label: "🔘 自定义表头", component: CustomHeaderDemo },
   { key: "editable", label: "✏️ 可编辑", component: EditableDemo },
   { key: "group-header", label: "📊 多级表头", component: GroupHeaderDemo },
   { key: "merge", label: "🔗 单元格合并", component: MergeCellDemo },

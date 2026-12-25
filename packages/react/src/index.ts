@@ -1,6 +1,6 @@
 // canvas-table-react 统一导出
 export { CanvasTable } from "./CanvasTable";
-export type { CanvasTableProps, RowSelectionConfig } from "./CanvasTable";
+export type { CanvasTableProps, HeaderClickPayload, RowSelectionConfig } from "./CanvasTable";
 export { useTable } from "./useTable";
 export type { UseTableOptions, UseTableResult } from "./useTable";
 

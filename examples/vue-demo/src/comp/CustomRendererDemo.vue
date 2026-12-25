@@ -1,7 +1,8 @@
 <!--
-  CustomRendererDemo.vue - 自定义渲染器（链接 + 图片）
+  CustomRendererDemo.vue - 自定义渲染器（链接 + 图片）+ 业务受控双列 checkbox
 -->
 <script setup lang="ts">
+import { ref } from "vue";
 import { CanvasTable } from "canvas-table-vue";
 import type { Column } from "canvas-table-vue";
 import { BaseCellRenderer } from "canvas-table-vue";
@@ -17,6 +18,8 @@ interface Row {
   url: string; // 链接列
   image: string; // 图片列
   desc: string;
+  isActive: boolean; // 业务场景 1：启用
+  isVip: boolean; // 业务场景 2：VIP
 }
 
 // ============================================================
@@ -133,21 +136,33 @@ class ImageRenderer<T extends Record<string, any>> extends BaseCellRenderer<T> {
 // Demo 数据
 // ============================================================
 
-const data: Row[] = [
+const initialData: Row[] = [
   {
     id: 1,
     name: "React",
     url: "https://react.dev",
     image: "https://react.dev/favicon-32x32.png",
     desc: "React 官方文档",
+    isActive: true,
+    isVip: false,
   },
-  { id: 2, name: "Vue", url: "https://vuejs.org", image: "https://vuejs.org/logo.svg", desc: "Vue 官方文档" },
+  {
+    id: 2,
+    name: "Vue",
+    url: "https://vuejs.org",
+    image: "https://vuejs.org/logo.svg",
+    desc: "Vue 官方文档",
+    isActive: false,
+    isVip: true,
+  },
   {
     id: 3,
     name: "TypeScript",
     url: "https://www.typescriptlang.org",
     image: "https://www.typescriptlang.org/favicon-32x32.png",
     desc: "TS 官方文档",
+    isActive: true,
+    isVip: true,
   },
   {
     id: 4,
@@ -155,6 +170,8 @@ const data: Row[] = [
     url: "https://developer.mozilla.org",
     image: "https://developer.mozilla.org/favicon-48x48.c970d9570e3a.png",
     desc: "Web 开发文档",
+    isActive: false,
+    isVip: false,
   },
   {
     id: 5,
@@ -162,15 +179,35 @@ const data: Row[] = [
     url: "https://github.com",
     image: "https://github.githubassets.com/favicons/favicon.svg",
     desc: "代码托管平台",
+    isActive: true,
+    isVip: false,
   },
 ];
+
+const rows = ref<Row[]>(initialData);
 
 const columns: Column<Row>[] = [
   { key: "id", title: "ID", width: 60, align: "center" },
   { key: "name", title: "名称", width: 120 },
   { key: "image", title: "图标", width: 80, align: "center", renderer: "image" },
-  { key: "url", title: "链接", width: 260, renderer: "link" },
-  { key: "desc", title: "描述", width: 180 },
+  { key: "url", title: "链接", width: 200, renderer: "link" },
+  { key: "desc", title: "描述", width: 140 },
+  {
+    key: "isActive",
+    title: "启用",
+    width: 70,
+    align: "center",
+    renderer: "checkbox",
+    rendererParams: { checkedKey: "isActive" },
+  },
+  {
+    key: "isVip",
+    title: "VIP",
+    width: 70,
+    align: "center",
+    renderer: "checkbox",
+    rendererParams: { checkedKey: "isVip" },
+  },
 ];
 
 function handleRowClick(row: Row, col: Column<Row>) {
@@ -178,26 +215,34 @@ function handleRowClick(row: Row, col: Column<Row>) {
     window.open(row.url, "_blank");
   }
 }
+
+function handleCheckboxToggle({ row, checkedKey, checked }: { row: Row; checkedKey: string; checked: boolean }) {
+  // 使用方自行更新行数据（ag-grid 式，控制权完全交给用户）
+  rows.value = rows.value.map((r) => (r.id === row.id ? { ...r, [checkedKey]: !checked } : r));
+}
 </script>
 
 <template>
   <div>
-    <h3 style="padding: 6px 0; margin: 0">🎨 场景：自定义渲染器</h3>
+    <h3 style="padding: 6px 0; margin: 0">🎨 自定义渲染器 + 业务受控 checkbox</h3>
     <p style="color: #666; font-size: 13px; margin: 4px 0 8px">
-      通过 <code>renderers</code> prop 注册自定义渲染器（key-value 传渲染器实例），列上用 <code>renderer</code> 引用
+      通过 <code>renderers</code> prop 注册自定义渲染器（链接 / 图片），列上用 <code>renderer</code> 引用；两列 checkbox
+      通过 <code>rendererParams.checkedKey</code> 绑定行数据字段，点击由 <code>@checkbox-toggle</code> 回调交给使用方自行更新数据
     </p>
 
     <CanvasTable
       :columns="columns"
-      :data="data"
+      :data="rows"
       row-key="id"
       :height="260"
       :renderers="{ link: new LinkRenderer<Row>(), image: new ImageRenderer<Row>() }"
       @row-click="handleRowClick"
+      @checkbox-toggle="handleCheckboxToggle"
     />
 
     <div style="margin-top: 8px; font-size: 12px; color: #999">
-      提示：链接列点击会打开对应网址；图片列加载网络图标（未加载时显示占位圆）
+      提示：链接列点击会打开对应网址；图片列加载网络图标（未加载时显示占位圆）；勾选态完全由行数据驱动（isActive /
+      isVip 字段），两列互不影响
     </div>
   </div>
 </template>

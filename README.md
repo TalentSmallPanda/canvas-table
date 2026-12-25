@@ -16,13 +16,13 @@
 ┌──────────────▼──────────────────────────────────┐
 │  适配层（canvas-table-react / canvas-table-vue） │
 │  - 薄封装：组件壳 + Hook/Composable              │
-│  - 订阅 TableController 状态驱动渲染             │
+│  - 订阅 TableCore 状态驱动渲染                  │
 │  - 提供框架相关的渲染器（编辑 input、筛选控件）  │
 └──────────────┬──────────────────────────────────┘
                │
 ┌──────────────▼──────────────────────────────────┐
 │  核心引擎（canvas-table-core，零框架依赖）       │
-│  - TableController：数据同步 + 状态订阅          │
+│  - TableCore：数据同步 + 状态订阅               │
 │  - TableDOM：命令式 DOM 装配（canvas/滚动/坐标） │
 │  - core/：StateStore、EventBus、TableCore        │
 │  - render/：RenderEngine、Viewport、Painters     │
@@ -32,7 +32,7 @@
 └─────────────────────────────────────────────────┘
 ```
 
-**核心设计**：核心引擎完全框架无关（纯 TS，零框架依赖，仅依赖 `ts-toolkits` 工具库提供查询/排序能力），通过 `TableController`（数据同步 + 状态订阅）和 `TableDOM`（命令式 DOM 装配）暴露能力。React/Vue 适配层只需薄封装，用各自的响应式机制订阅状态即可。
+**核心设计**：核心引擎完全框架无关（纯 TS，零框架依赖，仅依赖 `ts-toolkits` 工具库提供查询/排序能力），通过 `TableCore`（数据同步 + 状态订阅）和 `TableDOM`（命令式 DOM 装配）暴露能力。React/Vue 适配层只需薄封装，用各自的响应式机制订阅状态即可。
 
 ## 包结构
 

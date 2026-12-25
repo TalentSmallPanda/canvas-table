@@ -152,11 +152,11 @@ describe("HitTest", () => {
       totalHeight: 0,
     };
 
-    it("headerCheckbox 开启：点在 checkbox 区域命中 isHeaderCheckbox", () => {
+    it("headerCheckbox 开启：点在 checkbox 区域命中 area.id=checkbox", () => {
       const ht = new HitTest<Row>();
       // checkbox 16px 居中于 45px 列：x∈[14.5,30.5]，y∈[12,28]
       const r = ht.test(22, 20, selCols, ROWS, selLayout, SCROLL, HEADER_H, ROW_H);
-      expect(r).toMatchObject({ zone: "header", colIndex: 0, isHeaderCheckbox: true });
+      expect(r).toMatchObject({ zone: "header", colIndex: 0, area: { id: "checkbox" } });
     });
 
     it("headerCheckbox 开启：点在 checkbox 区域外不命中", () => {
@@ -164,7 +164,7 @@ describe("HitTest", () => {
       // x=40 在列内但超出 checkbox 区域
       const r = ht.test(40, 20, selCols, ROWS, selLayout, SCROLL, HEADER_H, ROW_H);
       expect(r.zone).toBe("header");
-      expect((r as any).isHeaderCheckbox).toBe(false);
+      expect((r as any).area).toBeNull();
     });
 
     it("headerCheckbox 关闭：即使点在 checkbox 区域也不命中", () => {
@@ -174,7 +174,7 @@ describe("HitTest", () => {
       const ht = new HitTest<Row>();
       const r = ht.test(22, 20, noHeaderCols, ROWS, layout, SCROLL, HEADER_H, ROW_H);
       expect(r.zone).toBe("header");
-      expect((r as any).isHeaderCheckbox).toBe(false);
+      expect((r as any).area).toBeNull();
     });
 
     it("未设置 rendererParams：不命中", () => {
@@ -184,7 +184,7 @@ describe("HitTest", () => {
       const ht = new HitTest<Row>();
       const r = ht.test(22, 20, noParamsCols, ROWS, layout, SCROLL, HEADER_H, ROW_H);
       expect(r.zone).toBe("header");
-      expect((r as any).isHeaderCheckbox).toBe(false);
+      expect((r as any).area).toBeNull();
     });
   });
 

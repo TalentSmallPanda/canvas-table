@@ -97,6 +97,8 @@ export class ColumnGroupResolver<T = any> {
             rowSpan: 1,
             depth,
             isLeaf: false,
+            headerRenderer: node.headerRenderer,
+            headerHitAreas: node.headerHitAreas,
             headerAlign: node.headerAlign,
           });
           walk(node.children, depth + 1, x);
@@ -114,6 +116,7 @@ export class ColumnGroupResolver<T = any> {
             depth,
             isLeaf: true,
             column: node,
+            headerRenderer: node.headerRenderer,
             headerAlign: node.headerAlign,
           });
           x += node.width;

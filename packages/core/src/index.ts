@@ -21,6 +21,8 @@ export type {
   TableState,
   TableAction,
   FilterCellProps,
+  HeaderCellProps,
+  HeaderHitArea,
 } from "./core/types";
 export { isColumnGroup } from "./core/types";
 
@@ -45,6 +47,8 @@ export { SelectionPlugin } from "./plugins/SelectionPlugin";
 export type { SelectionMode, SelectionPluginOptions } from "./plugins/SelectionPlugin";
 export { CheckboxPlugin } from "./plugins/CheckboxPlugin";
 export type { CheckboxPluginOptions } from "./plugins/CheckboxPlugin";
+export { getCheckboxMode, getCheckedKey, isCheckboxColumn } from "./plugins/checkbox";
+export type { CheckboxMode } from "./plugins/checkbox";
 export type { SpaceAction, KeyboardPluginOptions } from "./plugins/KeyboardPlugin";
 export { KeyboardPlugin } from "./plugins/KeyboardPlugin";
 export { EditPlugin } from "./plugins/EditPlugin";

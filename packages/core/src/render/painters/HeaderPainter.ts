@@ -31,20 +31,13 @@ export class HeaderPainter<T extends Record<string, any>> {
   // 主入口
   // ============================================================
 
-  draw(ctx: CanvasRenderingContext2D, state: TableState<T>, layout: ColumnLayout, colStart: number, colEnd: number) {
+  draw(ctx: CanvasRenderingContext2D, state: TableState<T>, layout: ColumnLayout) {
     // 先绘制表头整体背景 + 底部分隔线
     this.drawHeaderBackground(ctx, state, layout);
 
+    // 统一走多级表头渲染路径（单级表头即 maxDepth=1 的多级表头，每个 HeaderCell 都是叶子列）
     const headerCells = this.pc.getHeaderCells();
-    const maxDepth = this.pc.getMaxHeaderDepth();
-
-    if (maxDepth > 1 && headerCells.length > 0) {
-      // ---------- 多级表头模式 ----------
-      this.drawMultiLevelHeader(ctx, state, layout, headerCells);
-    } else {
-      // ---------- 单级表头模式（fallback） ----------
-      this.drawSingleLevelHeader(ctx, state, layout, colStart, colEnd);
-    }
+    this.drawMultiLevelHeader(ctx, state, layout, headerCells);
   }
 
   // ============================================================
@@ -78,16 +71,29 @@ export class HeaderPainter<T extends Record<string, any>> {
   ) {
     const { scroll } = state;
 
+    let firstRightLogicX = -1;
+    for (const cell of headerCells) {
+      if (cell.isLeaf && cell.column?.fixed === "right") {
+        firstRightLogicX = cell.x;
+        break;
+      }
+    }
+
     // 先绘制滚动区域的表头（可能被固定列遮挡）
     for (const cell of headerCells) {
       // 判断是否在左固定区域
       if (cell.x + cell.width <= layout.leftFixedWidth) continue; // 左固定的稍后绘制
 
+      // 跳过右固定列（右固定的稍后单独绘制，避免重复）
+      const isRightFixed =
+        (cell.isLeaf && cell.column?.fixed === "right") || (!cell.isLeaf && this.isAllChildrenFixed(cell, "right"));
+      if (isRightFixed) continue;
+
       const screenX = cell.x - scroll.scrollLeft;
 
       // 裁剪判断
       if (screenX + cell.width <= layout.leftFixedWidth) continue;
-      if (screenX >= scroll.clientWidth - layout.rightFixedWidth) continue;
+      if (firstRightLogicX >= 0 && cell.x >= firstRightLogicX) continue;
 
       this.paintHeaderCell(ctx, cell, screenX, cell.y, cell.width, cell.height, state);
     }
@@ -100,17 +106,16 @@ export class HeaderPainter<T extends Record<string, any>> {
     }
 
     // 右固定列的表头
-    if (layout.rightFixedWidth > 0) {
-      const rightStart = Math.min(scroll.clientWidth, layout.totalWidth) - layout.rightFixedWidth;
-      let currentX = rightStart;
+    if (layout.rightFixedWidth > 0 && firstRightLogicX >= 0) {
+      const rightOrigin = layout.rightFixed[0].x;
+      const offset = rightOrigin - firstRightLogicX;
 
       for (const cell of headerCells) {
         const isRightFixed =
           (cell.isLeaf && cell.column?.fixed === "right") || (!cell.isLeaf && this.isAllChildrenFixed(cell, "right"));
 
         if (isRightFixed) {
-          this.paintHeaderCell(ctx, cell, currentX, cell.y, cell.width, cell.height, state);
-          currentX += cell.width;
+          this.paintHeaderCell(ctx, cell, cell.x + offset, cell.y, cell.width, cell.height, state);
         }
       }
     }
@@ -126,47 +131,7 @@ export class HeaderPainter<T extends Record<string, any>> {
   }
 
   // ============================================================
-  // 单级表头渲染（无分组时的快速路径）
-  // ============================================================
-
-  private drawSingleLevelHeader(
-    ctx: CanvasRenderingContext2D,
-    state: TableState<T>,
-    layout: ColumnLayout,
-    colStart: number,
-    colEnd: number
-  ) {
-    const { scroll } = state;
-    const { theme } = this.pc;
-    const headerH = theme.headerHeight;
-
-    // 滚动列表头
-    for (let ci = colStart; ci < colEnd; ci++) {
-      const item = layout.scrollable[ci];
-      if (!item) continue;
-
-      const screenX = layout.leftFixedWidth + item.x - scroll.scrollLeft;
-      if (screenX + item.col.width <= layout.leftFixedWidth) continue;
-      if (screenX >= scroll.clientWidth - layout.rightFixedWidth) continue;
-
-      const isDragging = state.dragging && state.columns[state.dragging.sourceIndex]?.key === item.col.key;
-
-      this.paintSimpleHeaderCell(ctx, item.col, screenX, 0, item.col.width, headerH, state, !!isDragging);
-    }
-
-    // 左固定列表头
-    for (const item of layout.leftFixed) {
-      this.paintSimpleHeaderCell(ctx, item.col, item.x, 0, item.col.width, headerH, state, false);
-    }
-
-    // 右固定列表头
-    for (const item of layout.rightFixed) {
-      this.paintSimpleHeaderCell(ctx, item.col, item.x, 0, item.col.width, headerH, state, false);
-    }
-  }
-
-  // ============================================================
-  // 绘制多级表头的单个单元格
+  // 绘制表头单元格（多级/单级统一路径）
   // ============================================================
 
   private paintHeaderCell(
@@ -180,96 +145,14 @@ export class HeaderPainter<T extends Record<string, any>> {
   ) {
     const { theme } = this.pc;
 
-    // 背景
-    ctx.fillStyle = theme.headerBg;
-    ctx.fillRect(x, y, width, height);
-
-    // 边框（只画上和右，避免相邻格子共享边框画两次导致变粗）
-    ctx.strokeStyle = theme.headerBorderColor;
-    ctx.lineWidth = 0.5;
-    ctx.beginPath();
-    ctx.moveTo(x, y + 0.5); // 上边
-    ctx.lineTo(x + width, y + 0.5);
-    ctx.moveTo(x + width - 0.5, y); // 右边
-    ctx.lineTo(x + width - 0.5, y + height);
-    ctx.stroke();
-
-    // 文字
-    ctx.fillStyle = theme.headerTextColor;
-    ctx.font = theme.headerFont;
-    ctx.textBaseline = "bottom";
-
-    const bottomPadding = 8; // 底部留白距离
-
-    if (cell.isLeaf && cell.column) {
-      // selection 列 + headerCheckbox 开启：画全选 checkbox，不画文字
-      if (cell.column.key === "selection" && cell.column.rendererParams?.headerCheckbox) {
-        this.paintHeaderCheckbox(ctx, cell.column, x, y, width, height, state);
-        return;
-      }
-
-      // 叶子节点：对齐方式跟随 headerAlign || align || "left"
-      const hAlign = cell.headerAlign || cell.column.headerAlign || cell.column.align || "left";
-      ctx.textAlign = hAlign;
-
-      const hasSortIcon = cell.column.sortable !== false;
-      const maxTextW = width - (hasSortIcon ? 35 : 20);
-      const displayText = this.pc.getEllipsisText(ctx, cell.title, maxTextW);
-
-      let textX = x + theme.cellPaddingH;
-      const iconX = x + width - 15; // 排序图标始终固定在右侧
-
-      if (hAlign === "center") {
-        textX = hasSortIcon ? x + (width - 20) / 2 : x + width / 2;
-      } else if (hAlign === "right") {
-        // 如果有排序图标，文字靠右对齐的右侧终点需距图标左侧 6px (即 x + width - 25)
-        textX = hasSortIcon ? x + width - 25 : x + width - theme.cellPaddingH;
-      }
-
-      ctx.fillText(displayText, textX, y + height - bottomPadding);
-
-      // 排序图标
-      if (hasSortIcon) {
-        const iconY = y + height - bottomPadding - 7;
-        this.paintSortIcon(ctx, cell.column, iconX, iconY, state);
-      }
-    } else {
-      // 分组节点：默认居中，可配置 headerAlign
-      const hAlign = cell.headerAlign || "center";
-      ctx.textAlign = hAlign;
-
-      const maxTextW = width - 16;
-      const displayText = this.pc.getEllipsisText(ctx, cell.title, maxTextW);
-
-      let textX = x + width / 2;
-      if (hAlign === "left") {
-        textX = x + theme.cellPaddingH;
-      } else if (hAlign === "right") {
-        textX = x + width - theme.cellPaddingH;
-      }
-
-      ctx.fillText(displayText, textX, y + height - bottomPadding);
-    }
-  }
-
-  // ============================================================
-  // 绘制单级表头的单个单元格
-  // ============================================================
-
-  private paintSimpleHeaderCell(
-    ctx: CanvasRenderingContext2D,
-    col: Column<T>,
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    state: TableState<T>,
-    isDragging: boolean
-  ) {
-    const { theme } = this.pc;
-
     ctx.save();
 
+    // 拖拽中的列：半透明显示
+    const isDragging =
+      cell.isLeaf &&
+      cell.column &&
+      state.dragging &&
+      state.columns[state.dragging.sourceIndex]?.key === cell.column.key;
     if (isDragging) {
       ctx.globalAlpha = 0.3;
     }
@@ -288,41 +171,90 @@ export class HeaderPainter<T extends Record<string, any>> {
     ctx.lineTo(x + width - 0.5, y + height);
     ctx.stroke();
 
-    // selection 列 + headerCheckbox 开启：画全选 checkbox，不画文字
-    if (col.key === "selection" && col.rendererParams?.headerCheckbox) {
-      this.paintHeaderCheckbox(ctx, col, x, y, width, height, state);
-      ctx.restore();
-      return;
-    }
-
-    // 文字
+    // 文字（垂直居中）
     ctx.fillStyle = theme.headerTextColor;
     ctx.font = theme.headerFont;
     ctx.textBaseline = "middle";
 
-    const hAlign = col.headerAlign || col.align || "left";
-    ctx.textAlign = hAlign;
+    if (cell.isLeaf && cell.column) {
+      // headerCheckbox 开启：画全选 checkbox，不画文字（不依赖列 key）
+      if (cell.column.rendererParams?.headerCheckbox) {
+        this.paintHeaderCheckbox(ctx, cell.column, x, y, width, height, state);
+        ctx.restore();
+        return;
+      }
 
-    const hasSortIcon = col.sortable !== false;
-    const maxTextW = width - (hasSortIcon ? 35 : 20);
-    const displayText = this.pc.getEllipsisText(ctx, col.title, maxTextW);
+      const hasSortIcon = cell.column.sortable !== false;
+      const iconX = x + width - 15; // 排序图标始终固定在右侧
 
-    let textX = x + theme.cellPaddingH;
-    const iconX = x + width - 15; // 排序图标始终固定在右侧
+      // 自定义表头渲染器：只画背景/边框，内容由用户用 canvas 绘制；排序图标仍由库统一绘制
+      if (cell.headerRenderer) {
+        cell.headerRenderer(ctx, {
+          column: cell.column,
+          title: cell.title,
+          colIndex: this.pc.findColIndex(state.columns, cell.column),
+          x,
+          y,
+          width,
+          height,
+          sortKey: state.sortKey,
+          sortDir: state.sortDir,
+        });
+      } else {
+        // 叶子节点：对齐方式跟随 headerAlign || align || "left"
+        const hAlign = cell.headerAlign || cell.column.headerAlign || cell.column.align || "left";
+        ctx.textAlign = hAlign;
 
-    if (hAlign === "center") {
-      textX = hasSortIcon ? x + (width - 20) / 2 : x + width / 2;
-    } else if (hAlign === "right") {
-      // 如果有排序图标，文字靠右对齐的右侧终点需距图标左侧 6px (即 x + width - 25)
-      textX = hasSortIcon ? x + width - 25 : x + width - theme.cellPaddingH;
-    }
+        const maxTextW = width - (hasSortIcon ? 35 : 20);
+        const displayText = this.pc.getEllipsisText(ctx, cell.title, maxTextW);
 
-    ctx.fillText(displayText, textX, y + height / 2);
+        let textX = x + theme.cellPaddingH;
 
-    // 排序图标
-    if (hasSortIcon) {
-      const iconY = y + height / 2;
-      this.paintSortIcon(ctx, col, iconX, iconY, state);
+        if (hAlign === "center") {
+          textX = hasSortIcon ? x + (width - 20) / 2 : x + width / 2;
+        } else if (hAlign === "right") {
+          // 如果有排序图标，文字靠右对齐的右侧终点需距图标左侧 6px (即 x + width - 25)
+          textX = hasSortIcon ? x + width - 25 : x + width - theme.cellPaddingH;
+        }
+
+        ctx.fillText(displayText, textX, y + height / 2);
+      }
+
+      // 排序图标（自定义表头也保留，始终可点击）
+      if (hasSortIcon) {
+        const iconY = y + height / 2;
+        this.paintSortIcon(ctx, cell.column, iconX, iconY, state);
+      }
+    } else {
+      // 分组节点：支持自定义表头渲染器；否则默认居中画标题文字
+      if (cell.headerRenderer) {
+        cell.headerRenderer(ctx, {
+          column: undefined,
+          title: cell.title,
+          colIndex: -1,
+          x,
+          y,
+          width,
+          height,
+          sortKey: state.sortKey,
+          sortDir: state.sortDir,
+        });
+      } else {
+        const hAlign = cell.headerAlign || "center";
+        ctx.textAlign = hAlign;
+
+        const maxTextW = width - 16;
+        const displayText = this.pc.getEllipsisText(ctx, cell.title, maxTextW);
+
+        let textX = x + width / 2;
+        if (hAlign === "left") {
+          textX = x + theme.cellPaddingH;
+        } else if (hAlign === "right") {
+          textX = x + width - theme.cellPaddingH;
+        }
+
+        ctx.fillText(displayText, textX, y + height / 2);
+      }
     }
 
     ctx.restore();
@@ -333,8 +265,8 @@ export class HeaderPainter<T extends Record<string, any>> {
   // ============================================================
 
   /**
-   * 在 selection 列表头绘制全选 checkbox（三态：全选 / 半选 / 未选）。
-   * 仅在列 key 为 "selection" 时绘制，替代列标题文字。
+   * 在表头绘制全选 checkbox（三态：全选 / 半选 / 未选）。
+   * 由调用方保证该列已开启 headerCheckbox，替代列标题文字。
    */
   private paintHeaderCheckbox(
     ctx: CanvasRenderingContext2D,
@@ -345,8 +277,6 @@ export class HeaderPainter<T extends Record<string, any>> {
     height: number,
     state: TableState<T>
   ) {
-    if (col.key !== "selection") return;
-
     const { theme } = this.pc;
     const size = 16;
     const cx = x + (width - size) / 2;

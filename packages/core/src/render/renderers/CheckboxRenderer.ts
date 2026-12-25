@@ -41,13 +41,4 @@ export class CheckboxRenderer extends BaseCellRenderer {
       ctx.stroke();
     }
   }
-
-  // 只有点在复选框区域内才触发
-  hitTest({ rect }: RenderContext, mouseX: number, mouseY: number): boolean {
-    const { x, y, width, height } = rect;
-    const size = this.checkboxSize;
-    const cx = x + (width - size) / 2;
-    const cy = y + (height - size) / 2;
-    return mouseX >= cx && mouseX <= cx + size && mouseY >= cy && mouseY <= cy + size;
-  }
 }

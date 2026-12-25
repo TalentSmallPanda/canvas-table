@@ -2,6 +2,7 @@
 
 export { AntdFilterDemo } from "./AntdFilterDemo";
 export { BasicDemo } from "./BasicDemo";
+export { CustomHeaderDemo } from "./CustomHeaderDemo";
 export { CustomRendererDemo } from "./CustomRendererDemo";
 export { DesignPatternsDemo } from "./DesignPatternsDemo";
 export { DynamicDataDemo } from "./DynamicDataDemo";

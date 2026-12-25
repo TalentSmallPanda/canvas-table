@@ -10,7 +10,7 @@ interface Row {
 }
 
 const COLS: Column<Row>[] = [
-  { key: "selection", title: "", width: 40 },
+  { key: "selection", title: "", width: 40, renderer: "checkbox" },
   { key: "name", title: "姓名", width: 120 },
   { key: "age", title: "年龄", width: 80 },
 ];

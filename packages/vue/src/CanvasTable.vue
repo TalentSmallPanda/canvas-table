@@ -15,9 +15,12 @@ import {
   ColumnNode,
   defaultTheme,
   EditorRect,
+  getCheckboxMode,
+  HeaderHitArea,
   isColumnGroup,
   MergeCell,
   Plugin,
+  Rect,
   SelectionMode,
   SelectionPlugin,
   SpaceAction,
@@ -43,6 +46,14 @@ function hasTreeRenderer<T>(node: ColumnNode<T>): boolean {
   return node.renderer === "tree";
 }
 
+/** 递归判断列（含分组子列）是否声明了业务受控 checkbox（renderer: "checkbox" 且带 checkedKey） */
+function hasControlledCheckbox<T>(node: ColumnNode<T>): boolean {
+  if (isColumnGroup(node)) {
+    return node.children.some((c) => hasControlledCheckbox(c));
+  }
+  return getCheckboxMode(node) === "controlled";
+}
+
 /** 行选中配置 */
 export interface RowSelectionConfig {
   /**
@@ -57,11 +68,20 @@ export interface RowSelectionConfig {
   fixed?: "left" | "right";
 }
 
+/** 表头点击回调的 payload */
+export interface HeaderClickPayload<T extends Record<string, any>> {
+  /** 叶子列索引 */
+  colIndex: number;
+  /** 命中的叶子列 */
+  column: Column<T>;
+  /** 命中的可点击区域（内置 sort/checkbox 或自定义 headerHitAreas），未命中为 null */
+  area: HeaderHitArea | null;
+  /** 表头单元格屏幕矩形 */
+  cellRect: Rect;
+}
+
 /** 构建自动注入的 selection 功能列 */
-function buildSelectionColumn(
-  opts: { width?: number; fixed?: "left" | "right" },
-  headerCheckbox?: boolean
-): Column<any> {
+function setChbxColumn(opts: { width?: number; fixed?: "left" | "right" }, headerCheckbox?: boolean): Column<any> {
   return {
     key: "selection",
     title: "",
@@ -89,10 +109,15 @@ const props = withDefaults(
     disableDefaultPlugins?: string[];
     summaryRow?: Record<string, any> | null;
     showFilterRow?: boolean;
-    /** checkbox 勾选列开关：true 自动注入 selection 功能列；点 checkbox 只勾选，不选中行。与 row-selection 完全独立 */
-    rowCheck?: boolean | { width?: number; fixed?: "left" | "right" };
-    /** 表头全选 checkbox 开关：开启后在 selection 列表头显示全选 checkbox，点击全选/取消全选勾选。与 row-check 独立，需配合 row-check 使用 */
-    headerCheckbox?: boolean;
+    /**
+     * checkbox 勾选列开关：true
+     */
+    rowCheck?: boolean;
+    /**
+     * 表头全选 checkbox 开关
+     * 传对象可微调注入列的 width/fixed
+     */
+    headerCheckbox?: boolean | { width?: number; fixed?: "left" | "right" };
     /**
      * 行选中配置：开启后点击行任意单元格（非 checkbox 列）切换行选中（行高亮）。
      * - true：单选模式（默认）
@@ -105,10 +130,13 @@ const props = withDefaults(
     filterRenderers?: Partial<Record<FilterType, FilterCellRenderer<any>>>;
     onFilterChange?: (filters: Record<string, any>) => void;
     onRowClick?: (row: any, col: Column<any>) => void;
+    onHeaderClick?: (payload: HeaderClickPayload<any>) => void;
     onCellEdit?: (rowIndex: number, colKey: string, oldValue: any, newValue: string) => void;
     onSortChange?: (key: string | null, dir: "asc" | "desc" | null) => void;
     onSelectionChange?: (selectedKeys: Set<any>) => void;
     onCheckChange?: (checkedKeys: Set<any>) => void;
+    /** 业务受控 checkbox 点击回调：列声明 rendererParams.checkedKey 时触发，由使用方自行更新行数据 */
+    onCheckboxToggle?: (payload: { row: any; column: Column<any>; checkedKey: string; checked: boolean }) => void;
     onContextMenu?: (row: any, x: number, y: number) => void;
   }>(),
   {
@@ -132,11 +160,9 @@ const domRef = ref<TableDOM<any> | null>(null);
 const groupResolver = new ColumnGroupResolver<any>();
 const columnResolution = computed(() => {
   // 仅 rowCheck 注入 checkbox 列；rowSelection 不注入列（行选中通过点行触发）
-  const hasUserSelection = props.columns.some((c) => !isColumnGroup(c) && c.key === "selection");
-  const injectSelection = props.rowCheck && !hasUserSelection;
-  const injectOpts = (typeof props.rowCheck === "object" && props.rowCheck) || {};
-  const effectiveColumns = injectSelection
-    ? [buildSelectionColumn(injectOpts, props.headerCheckbox), ...props.columns]
+  const injectOpts = (typeof props.headerCheckbox === "object" && props.headerCheckbox) || {};
+  const effectiveColumns = props.rowCheck
+    ? [setChbxColumn(injectOpts, !!props.headerCheckbox), ...props.columns]
     : props.columns;
 
   const hasGroups = effectiveColumns.some((c) => isColumnGroup(c));
@@ -171,9 +197,11 @@ const defaultPlugins = computed<Plugin<any>[]>(() => {
       : {}
     : null;
 
-  // rowCheck：装 CheckboxPlugin（点 checkbox 只勾选），空格键在 checkbox 列切换勾选
-  if (props.rowCheck) {
-    all.push(new CheckboxPlugin(props.rowKey, { headerCheckbox: props.headerCheckbox }));
+  // rowCheck 或存在业务受控 checkbox 列：装 CheckboxPlugin
+  // （点 checkbox 只勾选；业务受控列通过 checkedKey 派发 checkbox:toggle 由使用方处理）
+  const hasControlledCheckboxCol = props.columns.some((c) => hasControlledCheckbox(c));
+  if (props.rowCheck || hasControlledCheckboxCol) {
+    all.push(new CheckboxPlugin(props.rowKey, { headerCheckbox: !!props.headerCheckbox }));
   }
 
   // rowSelection：装 SelectionPlugin（点行选中），空格键在非 checkbox 列切换选中
@@ -281,18 +309,36 @@ watch(
   () =>
     [
       props.onRowClick,
+      props.onHeaderClick,
       props.onSortChange,
       props.onSelectionChange,
       props.onCheckChange,
+      props.onCheckboxToggle,
       props.onContextMenu,
       props.onCellEdit,
     ] as const,
-  ([onRowClick, onSortChange, onSelectionChange, onCheckChange, onContextMenu, onCellEdit]) => {
+  ([
+    onRowClick,
+    onHeaderClick,
+    onSortChange,
+    onSelectionChange,
+    onCheckChange,
+    onCheckboxToggle,
+    onContextMenu,
+    onCellEdit,
+  ]) => {
     const unsubs: (() => void)[] = [];
     if (onRowClick) {
       unsubs.push(
         core.eventBus.on("cell:click", ({ row, column }) => {
           onRowClick(row, column);
+        })
+      );
+    }
+    if (onHeaderClick) {
+      unsubs.push(
+        core.eventBus.on("header:click", ({ colIndex, column, area, cellRect }) => {
+          onHeaderClick({ colIndex, column, area, cellRect });
         })
       );
     }
@@ -314,6 +360,13 @@ watch(
       unsubs.push(
         core.eventBus.on("check:change", ({ checkedKeys }) => {
           onCheckChange(checkedKeys);
+        })
+      );
+    }
+    if (onCheckboxToggle) {
+      unsubs.push(
+        core.eventBus.on("checkbox:toggle", ({ row, column, checkedKey, checked }) => {
+          onCheckboxToggle({ row, column, checkedKey, checked });
         })
       );
     }

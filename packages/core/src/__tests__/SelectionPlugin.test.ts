@@ -10,7 +10,7 @@ interface Row {
 }
 
 const COLS: Column<Row>[] = [
-  { key: "selection", title: "", width: 40 },
+  { key: "selection", title: "", width: 40, renderer: "checkbox" },
   { key: "id", title: "ID", width: 80 },
 ];
 
@@ -35,6 +35,8 @@ describe("CheckboxPlugin", () => {
       colIndex,
       row: ROWS[rowIndex],
       column: COLS[colIndex],
+      area: { id: "checkbox", x: 0, y: 0, width: 16, height: 16 },
+      cellRect: { x: 0, y: 0, width: 0, height: 0 },
     });
   }
 
@@ -103,14 +105,21 @@ describe("CheckboxPlugin", () => {
     plugin.install(fresh.ctx);
     plugin.destroy();
 
-    fresh.eventBus.emit("cell:click", { rowIndex: 0, colIndex: 0, row: ROWS[0], column: COLS[0] });
+    fresh.eventBus.emit("cell:click", {
+      rowIndex: 0,
+      colIndex: 0,
+      row: ROWS[0],
+      column: COLS[0],
+      area: { id: "checkbox", x: 0, y: 0, width: 16, height: 16 },
+      cellRect: { x: 0, y: 0, width: 0, height: 0 },
+    });
 
     expect(fresh.store.getState().checkedRowKeys.size).toBe(0);
   });
 
   it("headerCheckbox 关闭时：表头全选事件不响应", () => {
     // beforeEach 安装的 CheckboxPlugin 默认 headerCheckbox: false
-    setup.eventBus.emit("header:checkbox-click", { colIndex: 0, column: COLS[0] });
+    setup.eventBus.emit("header:click", { colIndex: 0, column: COLS[0], area: { id: "checkbox", x: 0, y: 0, width: 16, height: 16 }, cellRect: { x: 0, y: 0, width: 0, height: 0 } });
 
     expect(setup.store.getState().checkedRowKeys.size).toBe(0);
   });
@@ -127,7 +136,7 @@ describe("CheckboxPlugin 表头全选（headerCheckbox: true）", () => {
 
   it("点击表头全选：全选所有行", () => {
     const { store, eventBus } = setupWithHeader();
-    eventBus.emit("header:checkbox-click", { colIndex: 0, column: COLS[0] });
+    eventBus.emit("header:click", { colIndex: 0, column: COLS[0], area: { id: "checkbox", x: 0, y: 0, width: 16, height: 16 }, cellRect: { x: 0, y: 0, width: 0, height: 0 } });
 
     const keys = store.getState().checkedRowKeys;
     expect(keys.has(1)).toBe(true);
@@ -136,8 +145,8 @@ describe("CheckboxPlugin 表头全选（headerCheckbox: true）", () => {
 
   it("已全选时点击：取消全选", () => {
     const { store, eventBus } = setupWithHeader();
-    eventBus.emit("header:checkbox-click", { colIndex: 0, column: COLS[0] });
-    eventBus.emit("header:checkbox-click", { colIndex: 0, column: COLS[0] });
+    eventBus.emit("header:click", { colIndex: 0, column: COLS[0], area: { id: "checkbox", x: 0, y: 0, width: 16, height: 16 }, cellRect: { x: 0, y: 0, width: 0, height: 0 } });
+    eventBus.emit("header:click", { colIndex: 0, column: COLS[0], area: { id: "checkbox", x: 0, y: 0, width: 16, height: 16 }, cellRect: { x: 0, y: 0, width: 0, height: 0 } });
 
     expect(store.getState().checkedRowKeys.size).toBe(0);
   });
@@ -145,11 +154,18 @@ describe("CheckboxPlugin 表头全选（headerCheckbox: true）", () => {
   it("部分勾选时点击：补全为全选", () => {
     const { store, eventBus } = setupWithHeader();
     // 先勾选一行
-    eventBus.emit("cell:click", { rowIndex: 0, colIndex: 0, row: ROWS[0], column: COLS[0] });
+    eventBus.emit("cell:click", {
+      rowIndex: 0,
+      colIndex: 0,
+      row: ROWS[0],
+      column: COLS[0],
+      area: { id: "checkbox", x: 0, y: 0, width: 16, height: 16 },
+      cellRect: { x: 0, y: 0, width: 0, height: 0 },
+    });
     expect(store.getState().checkedRowKeys.size).toBe(1);
 
     // 点表头全选 → 补全为全选
-    eventBus.emit("header:checkbox-click", { colIndex: 0, column: COLS[0] });
+    eventBus.emit("header:click", { colIndex: 0, column: COLS[0], area: { id: "checkbox", x: 0, y: 0, width: 16, height: 16 }, cellRect: { x: 0, y: 0, width: 0, height: 0 } });
 
     const keys = store.getState().checkedRowKeys;
     expect(keys.has(1)).toBe(true);
@@ -165,8 +181,8 @@ describe("SelectionPlugin（点行选中，与勾选解耦）", () => {
     setup.store.dispatch({ type: "SET_COLUMNS", columns: COLS });
 
     // 点击 id 列（非 selection 列）
-    setup.eventBus.emit("cell:click", { rowIndex: 0, colIndex: 1, row: ROWS[0], column: COLS[1] });
-    setup.eventBus.emit("cell:click", { rowIndex: 1, colIndex: 1, row: ROWS[1], column: COLS[1] });
+    setup.eventBus.emit("cell:click", { rowIndex: 0, colIndex: 1, row: ROWS[0], column: COLS[1], area: null, cellRect: { x: 0, y: 0, width: 0, height: 0 } });
+    setup.eventBus.emit("cell:click", { rowIndex: 1, colIndex: 1, row: ROWS[1], column: COLS[1], area: null, cellRect: { x: 0, y: 0, width: 0, height: 0 } });
 
     const keys = setup.store.getState().selectedRowKeys;
     expect(keys.has(1)).toBe(true);
@@ -180,7 +196,7 @@ describe("SelectionPlugin（点行选中，与勾选解耦）", () => {
     setup.store.dispatch({ type: "SET_DATA", data: ROWS });
     setup.store.dispatch({ type: "SET_COLUMNS", columns: COLS });
 
-    setup.eventBus.emit("cell:click", { rowIndex: 0, colIndex: 0, row: ROWS[0], column: COLS[0] });
+    setup.eventBus.emit("cell:click", { rowIndex: 0, colIndex: 0, row: ROWS[0], column: COLS[0], area: null, cellRect: { x: 0, y: 0, width: 0, height: 0 } });
 
     expect(setup.store.getState().selectedRowKeys.size).toBe(0);
   });
@@ -191,10 +207,10 @@ describe("SelectionPlugin（点行选中，与勾选解耦）", () => {
     setup.store.dispatch({ type: "SET_DATA", data: ROWS });
     setup.store.dispatch({ type: "SET_COLUMNS", columns: COLS });
 
-    setup.eventBus.emit("cell:click", { rowIndex: 0, colIndex: 1, row: ROWS[0], column: COLS[1] });
+    setup.eventBus.emit("cell:click", { rowIndex: 0, colIndex: 1, row: ROWS[0], column: COLS[1], area: null, cellRect: { x: 0, y: 0, width: 0, height: 0 } });
     expect(setup.store.getState().selectedRowKeys.has(1)).toBe(true);
 
-    setup.eventBus.emit("cell:click", { rowIndex: 1, colIndex: 1, row: ROWS[1], column: COLS[1] });
+    setup.eventBus.emit("cell:click", { rowIndex: 1, colIndex: 1, row: ROWS[1], column: COLS[1], area: null, cellRect: { x: 0, y: 0, width: 0, height: 0 } });
     const keys = setup.store.getState().selectedRowKeys;
     expect(keys.size).toBe(1);
     expect(keys.has(2)).toBe(true);
@@ -207,8 +223,8 @@ describe("SelectionPlugin（点行选中，与勾选解耦）", () => {
     setup.store.dispatch({ type: "SET_DATA", data: ROWS });
     setup.store.dispatch({ type: "SET_COLUMNS", columns: COLS });
 
-    setup.eventBus.emit("cell:click", { rowIndex: 0, colIndex: 1, row: ROWS[0], column: COLS[1] });
-    setup.eventBus.emit("cell:click", { rowIndex: 0, colIndex: 1, row: ROWS[0], column: COLS[1] });
+    setup.eventBus.emit("cell:click", { rowIndex: 0, colIndex: 1, row: ROWS[0], column: COLS[1], area: null, cellRect: { x: 0, y: 0, width: 0, height: 0 } });
+    setup.eventBus.emit("cell:click", { rowIndex: 0, colIndex: 1, row: ROWS[0], column: COLS[1], area: null, cellRect: { x: 0, y: 0, width: 0, height: 0 } });
 
     expect(setup.store.getState().selectedRowKeys.size).toBe(0);
   });

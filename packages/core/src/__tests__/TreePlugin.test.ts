@@ -42,7 +42,7 @@ describe("TreePlugin", () => {
 
   /** 模拟点击树形列（colIndex 0） */
   function clickTreeCell(row: Row) {
-    setup.eventBus.emit("cell:click", { rowIndex: 0, colIndex: 0, row, column: COLS[0] });
+    setup.eventBus.emit("cell:click", { rowIndex: 0, colIndex: 0, row, column: COLS[0], area: null, cellRect: { x: 0, y: 0, width: 0, height: 0 } });
   }
 
   it("初始只显示根节点（全部折叠）", () => {
@@ -163,7 +163,7 @@ describe("TreePlugin", () => {
     setup2.store.dispatch({ type: "SET_COLUMNS", columns: COLS });
     plugin.destroy();
 
-    setup2.eventBus.emit("cell:click", { rowIndex: 0, colIndex: 0, row: TREE[0], column: COLS[0] });
+    setup2.eventBus.emit("cell:click", { rowIndex: 0, colIndex: 0, row: TREE[0], column: COLS[0], area: null, cellRect: { x: 0, y: 0, width: 0, height: 0 } });
 
     expect(setup2.store.getState().processedData.map((r) => r.id)).toEqual([1, 2]);
   });

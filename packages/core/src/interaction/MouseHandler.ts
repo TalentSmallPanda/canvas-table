@@ -2,6 +2,7 @@
 
 import { EventBus } from "../core/EventBus";
 import { StateStore } from "../core/StateStore";
+import { isCheckboxColumn } from "../plugins/checkbox";
 import { ColumnLayout, Viewport } from "../render/Viewport";
 import { TableTheme } from "../theme/ThemeManager";
 import { HitResult, HitTest } from "./HitTest";
@@ -57,8 +58,11 @@ export class MouseHandler<T extends Record<string, any>> {
     this.container = container;
 
     const handlers: [string, (e: MouseEvent) => void][] = [
+      // - mousedown：派发 mouse:down 原始事件，供拖拽类交互使用（列宽拖拽 ColumnResizePlugin、列拖拽 ColumnDragPlugin）
       ["mousedown", this.onMouseDown.bind(this)],
       ["mousemove", this.onMouseMove.bind(this)],
+      // - click：位移 ≤5px 才触发，派发 header:click / cell:click / row:click 语义事件，供点击类交互使用
+      //   （排序 SortPlugin、勾选 CheckboxPlugin、行选中 SelectionPlugin、树形 TreePlugin）
       ["click", this.onClick.bind(this)],
       ["dblclick", this.onDblClick.bind(this)],
       ["contextmenu", this.onContextMenu.bind(this)],
@@ -117,8 +121,8 @@ export class MouseHandler<T extends Record<string, any>> {
   private updateTooltip(row: T, column: any, rowIndex: number) {
     if (!this.container) return;
 
-    // selection 列不需要 tooltip
-    if (column.key === "selection") {
+    // checkbox 列不需要 tooltip
+    if (isCheckboxColumn(column)) {
       this.container.title = "";
       this.lastTooltipKey = "";
       return;
@@ -278,18 +282,13 @@ export class MouseHandler<T extends Record<string, any>> {
     const hit = this.doHitTest(pos.x, pos.y);
 
     if (hit.zone === "header" && !hit.isResizeHandle) {
-      if (hit.isHeaderCheckbox) {
-        // 命中 selection 列表头的全选 checkbox
-        this.eventBus.emit("header:checkbox-click", {
-          colIndex: hit.colIndex,
-          column: hit.column,
-        });
-      } else {
-        this.eventBus.emit("header:click", {
-          colIndex: hit.colIndex,
-          column: hit.column,
-        });
-      }
+      // 归一化：所有表头点击统一走 header:click，area 携带命中的区域对象（sort/checkbox/自定义）
+      this.eventBus.emit("header:click", {
+        colIndex: hit.colIndex,
+        column: hit.column,
+        area: hit.area,
+        cellRect: hit.cellRect,
+      });
     }
 
     if (hit.zone === "cell") {
@@ -298,11 +297,14 @@ export class MouseHandler<T extends Record<string, any>> {
         cell: { rowIndex: hit.rowIndex, colIndex: hit.colIndex },
       });
 
+      // 归一化：所有表身点击统一走 cell:click，area 携带命中的区域对象（checkbox/自定义）
       this.eventBus.emit("cell:click", {
         rowIndex: hit.rowIndex,
         colIndex: hit.colIndex,
         row: hit.row,
         column: hit.column,
+        area: hit.area,
+        cellRect: hit.cellRect,
       });
 
       this.eventBus.emit("row:click", {

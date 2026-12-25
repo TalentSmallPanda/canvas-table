@@ -42,6 +42,69 @@ export interface Column<T = any> {
   filterRenderer?: (props: FilterCellProps<T>) => unknown;
   /** 自定义筛选函数 */
   filterFn?: (rowValue: any, filterValue: any, row: T) => boolean;
+  /**
+   * 自定义表头渲染器（canvas 绘制）：在 canvas 表头单元格内绘制自定义内容。
+   * 声明后该列不画默认 title 文字，改为调用此函数绘制；排序图标仍由库统一绘制（始终可点击）。
+   * 用户直接操作传入的 CanvasRenderingContext2D 绘制像素内容，不影响任何点击/排序交互。
+   */
+  headerRenderer?: (ctx: CanvasRenderingContext2D, props: HeaderCellProps<T>) => void;
+  /**
+   * 自定义表头命中区域：声明该列表头内可点击的矩形区域（相对单元格左上角）。
+   * 与 headerRenderer 配合使用——headerRenderer 画内容，headerHitAreas 声明哪些区域可点击。
+   * 点击命中某区域时，header:click 事件的 payload 携带命中的区域对象（area）。
+   * 内置区域（sort / checkbox）由库自动注入，id 分别为 "sort" / "checkbox"。
+   */
+  headerHitAreas?: (props: HeaderCellProps<T>) => HeaderHitArea[];
+  /**
+   * 自定义表身单元格命中区域：声明该列单元格内可点击的矩形区域（相对单元格左上角）。
+   * 与表头 headerHitAreas 对称。点击命中某区域时，cell:click 事件的 payload 携带命中的区域对象（area）。
+   * 内置 checkbox 区域（renderer: "checkbox"）由库自动注入，id 为 "checkbox"。
+   */
+  cellHitAreas?: (props: CellHitAreaProps<T>) => HeaderHitArea[];
+}
+
+/** 自定义表头命中区域（相对单元格左上角的矩形） */
+export interface HeaderHitArea {
+  /** 区域标识，用于区分不同按钮/可点击元素 */
+  id: string;
+  /** 相对单元格左上角的 x */
+  x: number;
+  /** 相对单元格左上角的 y */
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** 自定义表头渲染器的 props */
+export interface HeaderCellProps<T = any> {
+  /** 叶子列才有；分组节点为 undefined */
+  column?: Column<T>;
+  title: string;
+  colIndex: number;
+  /** 单元格屏幕 x 坐标（已含滚动/固定列偏移） */
+  x: number;
+  /** 单元格屏幕 y 坐标 */
+  y: number;
+  width: number;
+  height: number;
+  /** 当前排序 key（该列是否正在排序） */
+  sortKey: string | null;
+  /** 当前排序方向 */
+  sortDir: "asc" | "desc" | null;
+}
+
+/** 自定义表身单元格命中区域的 props */
+export interface CellHitAreaProps<T = any> {
+  row: T;
+  column: Column<T>;
+  rowIndex: number;
+  colIndex: number;
+  /** 单元格屏幕 x 坐标（已含滚动/固定列偏移） */
+  x: number;
+  /** 单元格屏幕 y 坐标 */
+  y: number;
+  width: number;
+  height: number;
 }
 
 /** 单元格样式 */
@@ -187,6 +250,16 @@ export interface ColumnGroup<T = any> {
   title: string;
   key?: string; // 可选，用于标识
   headerAlign?: "left" | "center" | "right";
+  /**
+   * 自定义表头渲染器（canvas 绘制）：分组节点也支持自定义表头。
+   * 声明后该分组不画默认 title 文字，改为调用此函数绘制。
+   */
+  headerRenderer?: (ctx: CanvasRenderingContext2D, props: HeaderCellProps<T>) => void;
+  /**
+   * 自定义表头命中区域（分组节点也支持）：声明该分组表头内可点击的矩形区域（相对分组表头左上角）。
+   * 与 headerRenderer 配合使用。点击命中某区域时，header:click 事件的 payload 携带命中的区域对象（area）。
+   */
+  headerHitAreas?: (props: HeaderCellProps<T>) => HeaderHitArea[];
   children: ColumnNode<T>[];
   // 以下由系统计算填充，用户无需传入
   _depth?: number; // 该分组所在层级
@@ -217,5 +290,9 @@ export interface HeaderCell<T = any> {
   depth: number; // 所在层级
   isLeaf: boolean;
   column?: Column<T>; // 叶子节点才有
+  /** 自定义表头渲染器（叶子列或分组节点均可），由 ColumnGroupResolver 构建时拷贝 */
+  headerRenderer?: (ctx: CanvasRenderingContext2D, props: HeaderCellProps<T>) => void;
+  /** 自定义表头命中区域（叶子列或分组节点均可），由 ColumnGroupResolver 构建时拷贝 */
+  headerHitAreas?: (props: HeaderCellProps<T>) => HeaderHitArea[];
   headerAlign?: "left" | "center" | "right";
 }

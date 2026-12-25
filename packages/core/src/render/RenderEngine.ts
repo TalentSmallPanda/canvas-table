@@ -347,7 +347,7 @@ export class RenderEngine<T extends Record<string, any>> {
 
       this.bodyPainter.draw(contentCtx, state, layout, rowStart, rowEnd, colStart, colEnd);
       this.bodyPainter.drawMergedCells(contentCtx, state, layout, rowStart, rowEnd);
-      this.headerPainter.draw(contentCtx, state, layout, colStart, colEnd);
+      this.headerPainter.draw(contentCtx, state, layout);
       this.headerPainter.drawColumnBorders(contentCtx, state, layout, rowStart, rowEnd);
 
       this.layerManager.markClean("content");

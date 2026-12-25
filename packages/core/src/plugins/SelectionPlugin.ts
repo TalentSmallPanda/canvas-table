@@ -1,6 +1,7 @@
 // plugins/SelectionPlugin.ts
 
 import { Plugin, PluginContext } from "./Plugin";
+import { isCheckboxColumn } from "./checkbox";
 
 /** 行选中模式 */
 export type SelectionMode = "multiple" | "single";
@@ -36,7 +37,7 @@ export class SelectionPlugin<T extends Record<string, any>> implements Plugin<T>
   install(ctx: PluginContext<T>) {
     const unsub = ctx.eventBus.on("cell:click", ({ column, row }) => {
       // 排除 checkbox 列：checkbox 列由 CheckboxPlugin 负责勾选，不参与行选中
-      if (column.key === "selection") return;
+      if (isCheckboxColumn(column)) return;
 
       const key = (row as T)[this.rowKey];
       if (this.mode === "single") {

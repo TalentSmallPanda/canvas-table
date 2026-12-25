@@ -25,8 +25,8 @@ CanvasTable React 组件的基础用法。支持固定列、排序、编辑等�
 | `showFilterRow` | `boolean` | `false` | 是否显示筛选行（DOM 层，位于表头下方，随滚动同步） |
 | `filterRenderers` | `Partial<Record<FilterType, FilterCellRenderer<T>>>` | — | 按筛选类型全局覆盖默认控件，如 `{ date: AntdDatePicker }` |
 | `renderers` | `Record<string, CellRenderer>` | — | 自定义渲染器注册表：`{ 渲染器名: 渲染器实例 }`，列上用 `renderer: 名字` 引用（见 [自定义渲染器](#自定义渲染器)） |
-| `rowCheck` | `boolean \| { width?, fixed? }` | — | checkbox 勾选列：注入 selection 列，点 checkbox 只勾选（不高亮行） |
-| `headerCheckbox` | `boolean` | `false` | 表头全选 checkbox：在 selection 列表头显示全选，点击全选/取消全选勾选（需配合 `rowCheck`） |
+| `rowCheck` | `boolean` | — | checkbox 勾选列：注入 selection 列，点 checkbox 只勾选（不高亮行） |
+| `headerCheckbox` | `boolean \| { width?, fixed? }` | `false` | 表头全选 checkbox：在 selection 列表头显示全选，点击全选/取消全选勾选（需配合 `rowCheck`）；传对象可微调注入列的 `width`/`fixed` |
 | `rowSelection` | `boolean \| RowSelectionConfig` | — | 行选中：点行任意单元格高亮（默认单选，见 [行选中](#勾选rowcheck与行选中rowselection--完全独立)） |
 
 ### 事件回调
@@ -34,10 +34,12 @@ CanvasTable React 组件的基础用法。支持固定列、排序、编辑等�
 | 回调 | 签名 | 触发时机 |
 |------|------|----------|
 | `onRowClick` | `(row: T, col: Column<T>) => void` | 点击数据单元格 |
+| `onHeaderClick` | `(payload: { colIndex, column, area, cellRect }) => void` | 点击表头单元格；`area` 为命中的可点击区域（内置 sort/checkbox 或自定义 `headerHitAreas`），未命中为 `null`；`cellRect` 为表头单元格屏幕矩形 |
 | `onCellEdit` | `(rowIndex: number, colKey: string, oldValue: any, newValue: string) => void` | 编辑提交（Enter 或点击其他区域失焦） |
 | `onSortChange` | `(key: string \| null, dir: 'asc' \| 'desc' \| null) => void` | 排序状态变化（`null` 表示清除排序） |
 | `onSelectionChange` | `(selectedKeys: Set<any>) => void` | 选中行变化，返回选中行的 key 集合（需开启 `rowSelection`） |
 | `onCheckChange` | `(checkedKeys: Set<any>) => void` | checkbox 勾选变化，返回勾选行的 key 集合（独立于行选中，需开启 `rowCheck`） |
+| `onCheckboxToggle` | `(payload: { row, column, checkedKey, checked }) => void` | 业务受控 checkbox 点击：列声明 `rendererParams.checkedKey` 时触发，由使用方自行更新行数据（见 [业务受控 checkbox](#业务受控-checkbox-多列独立勾选)） |
 | `onContextMenu` | `(row: T, x: number, y: number) => void` | 右键单元格（浏览器默认菜单已被阻止），x/y 为页面坐标 |
 | `onFilterChange` | `(filters: Record<string, any>) => void` | 筛选条件变化，`{ 列key: 筛选值 }` |
 
@@ -71,6 +73,42 @@ CanvasTable React 组件的基础用法。支持固定列、排序、编辑等�
 |------|------|--------|------|
 | `mode` | `'multiple' \| 'single'` | `'single'` | `single` 点击行替换选中，始终最多一行；`multiple` 点击行切换可多选 |
 
+### 业务受控 checkbox（多列独立勾选）
+
+`rowCheck` 只支持一个全局勾选列（`checkedRowKeys`）。若需要**多个独立 checkbox 列**（每列代表一个业务场景，各自独立勾选），可用 `rendererParams.checkedKey` 把勾选态**绑定到行数据字段**，控制权完全交给使用方（ag-grid 式）：
+
+- 列声明 `rendererParams: { checkedKey: "字段名" }` → 勾选态读取 `row[checkedKey]`
+- 点击该列 checkbox → 触发 `onCheckboxToggle`，**不操作**全局 `checkedRowKeys`
+- 使用方在回调里自行更新行数据，数据驱动重渲染
+
+```tsx
+interface Row {
+  id: number;
+  name: string;
+  isActive: boolean; // 业务场景 1
+  isVip: boolean;    // 业务场景 2
+}
+
+const columns: Column<Row>[] = [
+  { key: "id", title: "ID", width: 60 },
+  { key: "name", title: "名称", width: 120 },
+  { key: "active", title: "启用", width: 60, renderer: "checkbox", rendererParams: { checkedKey: "isActive" } },
+  { key: "vip", title: "VIP", width: 60, renderer: "checkbox", rendererParams: { checkedKey: "isVip" } },
+];
+
+<CanvasTable<Row>
+  columns={columns}
+  data={data}
+  rowKey="id"
+  onCheckboxToggle={({ row, checkedKey, checked }) => {
+    // 用户自己更新数据，想怎么玩都行
+    updateRow(row.id, { [checkedKey]: !checked });
+  }}
+/>
+```
+
+> 说明：`checkedKey` 模式下勾选态完全由行数据驱动，与 `rowCheck` 的全局 `checkedRowKeys` 互不影响，可同时使用。
+
 ### Column 配置
 
 | 属性 | 类型 | 默认值 | 说明 |
@@ -91,6 +129,9 @@ CanvasTable React 组件的基础用法。支持固定列、排序、编辑等�
 | `verticalAlign` | `'top' \| 'middle' \| 'bottom'` | `'middle'` | 单元格垂直对齐 |
 | `renderer` | `string` | `'text'` | 渲染器名称：`text` / `checkbox` / `tree` / 自定义注册名（见 [内置渲染器](#内置渲染器)） |
 | `rendererParams` | `Record<string, any>` | — | 传给渲染器的附加参数 |
+| `headerRenderer` | `(ctx, props) => void` | — | 自定义表头渲染（canvas 绘制），声明后不画默认 title；排序图标仍由库统一绘制 |
+| `headerHitAreas` | `(props) => HeaderHitArea[]` | — | 自定义表头可点击区域（相对单元格左上角），配合 `headerRenderer` 使用；点击命中时 `onHeaderClick` 的 `area` 携带该区域 |
+| `cellHitAreas` | `(props) => HeaderHitArea[]` | — | 自定义表身单元格可点击区域（相对单元格左上角），点击命中时 `cell:click` 的 `area` 携带该区域 |
 | `valueGetter` | `(row: T, rowIndex: number, colIndex: number) => any` | — | 自定义取值函数，渲染时转换原始数据 |
 | `valueFormatter` | `(value: any, row: T, rowIndex: number, colIndex: number) => string` | — | 自定义格式化，**仅影响显示文本**，不影响排序和编辑 |
 | `cellStyle` | `(value, row, rowIndex, colIndex) => CellStyle \| undefined` | — | 自定义单元格样式（见 [CellStyle](#cellstyle)） |

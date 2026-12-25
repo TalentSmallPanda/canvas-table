@@ -3,6 +3,7 @@
 import { ChildQueryMode, Condition, Operator, QueryUtils, SortOrder, SortUtils } from "ts-toolkits";
 import { TreeCellRenderer } from "../render/renderers/TreeCellRenderer";
 import { Plugin, PluginContext } from "./Plugin";
+import { isCheckboxColumn } from "./checkbox";
 
 export interface TreeConfig {
   /** 子节点字段名，默认 "children" */
@@ -77,7 +78,7 @@ export class TreePlugin<T extends Record<string, any>> implements Plugin<T> {
     const cols = ctx.store.getState().columns;
     const treeCol = cols.findIndex((c) => c.renderer === "tree");
     if (treeCol >= 0) return treeCol;
-    return cols.findIndex((c) => !c.fixed && c.key !== "selection");
+    return cols.findIndex((c) => !c.fixed && !isCheckboxColumn(c));
   }
 
   /**

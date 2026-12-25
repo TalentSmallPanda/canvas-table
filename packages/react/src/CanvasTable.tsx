@@ -11,9 +11,12 @@ import {
   ColumnNode,
   defaultTheme,
   EditorRect,
+  getCheckboxMode,
+  HeaderHitArea,
   isColumnGroup,
   MergeCell,
   Plugin,
+  Rect,
   SelectionMode,
   SelectionPlugin,
   SpaceAction,
@@ -49,6 +52,18 @@ export interface RowSelectionConfig {
   fixed?: "left" | "right";
 }
 
+/** 表头点击回调的 payload */
+export interface HeaderClickPayload<T extends Record<string, any>> {
+  /** 叶子列索引 */
+  colIndex: number;
+  /** 命中的叶子列 */
+  column: Column<T>;
+  /** 命中的可点击区域（内置 sort/checkbox 或自定义 headerHitAreas），未命中为 null */
+  area: HeaderHitArea | null;
+  /** 表头单元格屏幕矩形 */
+  cellRect: Rect;
+}
+
 export interface CanvasTableProps<T extends Record<string, any>> {
   columns: (Column<T> | ColumnNode<T>)[];
   data: T[];
@@ -63,18 +78,14 @@ export interface CanvasTableProps<T extends Record<string, any>> {
   summaryRow?: Record<string, any> | null;
   showFilterRow?: boolean;
   /**
-   * checkbox 勾选列开关：true 时自动注入 selection 功能列（checkbox + 固定左侧）。
-   * 点 checkbox 只切换勾选态（checkedRowKeys），不会选中/高亮行。
-   * 传对象可微调注入列的 width/fixed。
-   * 不传则不注入（此时可手写 key: "selection" 列）。
-   * 与 rowSelection 完全独立，可同时开启。
+   * checkbox 勾选列开关：true
    */
-  rowCheck?: boolean | { width?: number; fixed?: "left" | "right" };
+  rowCheck?: boolean;
   /**
-   * 表头全选 checkbox 开关：开启后在 selection 列表头显示全选 checkbox，
-   * 点击全选/取消全选勾选（checkedRowKeys）。与 rowCheck 独立，需配合 rowCheck 使用。
+   * 表头全选 checkbox 开关，
+   * 传对象可微调注入列的 width/fixed。
    */
-  headerCheckbox?: boolean;
+  headerCheckbox?: boolean | { width?: number; fixed?: "left" | "right" };
   /**
    * 行选中配置：开启后点击行任意单元格（非 checkbox 列）切换行选中（行高亮）。
    * - true：单选模式（默认）
@@ -89,10 +100,12 @@ export interface CanvasTableProps<T extends Record<string, any>> {
 
   // 回调
   onRowClick?: (row: T, col: Column<T>) => void;
+  onHeaderClick?: (payload: HeaderClickPayload<T>) => void;
   onCellEdit?: (rowIndex: number, colKey: string, oldValue: any, newValue: string) => void;
   onSortChange?: (key: string | null, dir: "asc" | "desc" | null) => void;
   onSelectionChange?: (selectedKeys: Set<any>) => void;
   onCheckChange?: (checkedKeys: Set<any>) => void;
+  onCheckboxToggle?: (payload: { row: T; column: Column<T>; checkedKey: string; checked: boolean }) => void;
   onContextMenu?: (row: T, x: number, y: number) => void;
 }
 
@@ -104,11 +117,16 @@ function hasTreeRenderer<T>(node: ColumnNode<T>): boolean {
   return node.renderer === "tree";
 }
 
+/** 递归判断列（含分组子列）是否声明了业务受控 checkbox（renderer: "checkbox" 且带 checkedKey） */
+function hasControlledCheckbox<T>(node: ColumnNode<T>): boolean {
+  if (isColumnGroup(node)) {
+    return node.children.some((c) => hasControlledCheckbox(c));
+  }
+  return getCheckboxMode(node) === "controlled";
+}
+
 /** 构建自动注入的 selection 功能列 */
-function buildSelectionColumn<T>(
-  opts: { width?: number; fixed?: "left" | "right" },
-  headerCheckbox?: boolean
-): Column<T> {
+function setChbxColumn<T>(opts: { width?: number; fixed?: "left" | "right" }, headerCheckbox?: boolean): Column<T> {
   return {
     key: "selection",
     title: "",
@@ -142,11 +160,13 @@ export function CanvasTable<T extends Record<string, any>>(props: CanvasTablePro
     filterRenderers,
     onFilterChange,
     onRowClick,
+    onHeaderClick,
     onCellEdit,
     onSortChange,
     onSelectionChange,
     onContextMenu,
     onCheckChange,
+    onCheckboxToggle,
   } = props;
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -165,12 +185,8 @@ export function CanvasTable<T extends Record<string, any>>(props: CanvasTablePro
   const groupResolver = useMemo(() => new ColumnGroupResolver<T>(), []);
   const { leafColumns, columnNodes, headerDepth } = useMemo(() => {
     // 仅 rowCheck 注入 checkbox 列；rowSelection 不注入列（行选中通过点行触发）
-    const hasUserSelection = rawColumns.some((c) => !isColumnGroup(c) && c.key === "selection");
-    const injectSelection = rowCheck && !hasUserSelection;
-    const injectOpts = (typeof rowCheck === "object" && rowCheck) || {};
-    const effectiveColumns = injectSelection
-      ? [buildSelectionColumn<T>(injectOpts, headerCheckbox), ...rawColumns]
-      : rawColumns;
+    const injectOpts = (typeof headerCheckbox === "object" && headerCheckbox) || {};
+    const effectiveColumns = rowCheck ? [setChbxColumn<T>(injectOpts, !!headerCheckbox), ...rawColumns] : rawColumns;
 
     const hasGroups = effectiveColumns.some((c) => isColumnGroup(c));
     if (hasGroups) {
@@ -197,9 +213,11 @@ export function CanvasTable<T extends Record<string, any>>(props: CanvasTablePro
       new ClipboardPlugin(),
     ];
 
-    // rowCheck：装 CheckboxPlugin（点 checkbox 只勾选），空格键在 checkbox 列切换勾选
-    if (rowCheck) {
-      all.push(new CheckboxPlugin(rowKey, { headerCheckbox }));
+    // rowCheck 或存在业务受控 checkbox 列：装 CheckboxPlugin
+    // （点 checkbox 只勾选；业务受控列通过 checkedKey 派发 checkbox:toggle 由使用方处理）
+    const hasControlledCheckboxCol = rawColumns.some((c) => hasControlledCheckbox(c));
+    if (rowCheck || hasControlledCheckboxCol) {
+      all.push(new CheckboxPlugin(rowKey, { headerCheckbox: !!headerCheckbox }));
     }
 
     // rowSelection：装 SelectionPlugin（点行选中），空格键在非 checkbox 列切换选中
@@ -315,6 +333,13 @@ export function CanvasTable<T extends Record<string, any>>(props: CanvasTablePro
         })
       );
     }
+    if (onHeaderClick) {
+      unsubs.push(
+        core.eventBus.on("header:click", ({ colIndex, column, area, cellRect }) => {
+          onHeaderClick({ colIndex, column: column as Column<T>, area, cellRect });
+        })
+      );
+    }
     if (onSortChange) {
       unsubs.push(
         core.eventBus.on("sort:change", ({ key, dir }) => {
@@ -336,6 +361,13 @@ export function CanvasTable<T extends Record<string, any>>(props: CanvasTablePro
         })
       );
     }
+    if (onCheckboxToggle) {
+      unsubs.push(
+        core.eventBus.on("checkbox:toggle", ({ row, column, checkedKey, checked }) => {
+          onCheckboxToggle({ row: row as T, column: column as Column<T>, checkedKey, checked });
+        })
+      );
+    }
     if (onContextMenu) {
       unsubs.push(
         core.eventBus.on("cell:contextmenu", ({ row, x, y }) => {
@@ -354,7 +386,18 @@ export function CanvasTable<T extends Record<string, any>>(props: CanvasTablePro
       );
     }
     return () => unsubs.forEach((fn) => fn());
-  }, [core, onRowClick, onSortChange, onSelectionChange, onCheckChange, onContextMenu, onCellEdit, state.columns]);
+  }, [
+    core,
+    onRowClick,
+    onHeaderClick,
+    onSortChange,
+    onSelectionChange,
+    onCheckChange,
+    onCheckboxToggle,
+    onContextMenu,
+    onCellEdit,
+    state.columns,
+  ]);
 
   // 筛选变化回调
   useEffect(() => {

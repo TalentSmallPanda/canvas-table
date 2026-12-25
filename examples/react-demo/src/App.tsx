@@ -5,6 +5,7 @@ import { useState } from "react";
 import {
   AntdFilterDemo,
   BasicDemo,
+  CustomHeaderDemo,
   CustomRendererDemo,
   DesignPatternsDemo,
   DynamicDataDemo,
@@ -25,6 +26,7 @@ import {
 const demos = [
   { key: "basic", label: "📋 基础表格", children: <BasicDemo /> },
   { key: "custom-renderer", label: "🎨 自定义渲染器", children: <CustomRendererDemo /> },
+  { key: "custom-header", label: "🔘 自定义表头", children: <CustomHeaderDemo /> },
   { key: "editable", label: "✏️ 可编辑", children: <EditableDemo /> },
   { key: "group-header", label: "📊 多级表头", children: <GroupHeaderDemo /> },
   { key: "merge", label: "🔗 单元格合并", children: <MergeCellDemo /> },

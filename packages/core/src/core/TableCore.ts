@@ -72,6 +72,8 @@ export class TableCore<T extends Record<string, any>> {
 
     // 注入合并单元格管理器到命中测试（用于点击合并单元格时归一化到起始格）
     this.hitTest.setMergeManager(this.renderEngine.getMergeManager());
+    // 注入表头单元格获取方法（用于自定义表头命中区域判断）
+    this.hitTest.setGetHeaderCells(() => this.renderEngine.getLayoutHelper().getHeaderCells());
 
     // 3. 鼠标处理器
     this.mouseHandler = new MouseHandler<T>(this.eventBus, this.store, this.hitTest, this.theme, this.viewport);
@@ -95,7 +97,7 @@ export class TableCore<T extends Record<string, any>> {
 
     // 5. 初始化数据（此时插件已装好，语义处理器已注册，管线一次跑对）
     this.store.batch(() => {
-      this.store.dispatch({ type: "SET_COLUMNS", columns: config.columns });
+      this.store.dispatch({ type: "SET_COLUMNS", columns: this.normalizeColumnsOrder(config.columns) });
       this.store.dispatch({ type: "SET_DATA", data: config.data });
     });
 
@@ -190,8 +192,32 @@ export class TableCore<T extends Record<string, any>> {
   }
 
   setColumns(columns: Column<T>[]) {
-    this.store.dispatch({ type: "SET_COLUMNS", columns });
+    this.store.dispatch({ type: "SET_COLUMNS", columns: this.normalizeColumnsOrder(columns) });
     this.syncLayout();
+  }
+
+  /**
+   * 按 fixed 归一化列顺序：left 固定 → 无固定 → right 固定（稳定排序）。
+   * 与 LayoutHelper.setColumnNodes 的归一化保持一致，
+   * 保证 state.columns 的索引顺序 = 视觉顺序（固定列分桶后的顺序）。
+   *
+   * 已有序时返回原引用（引用守卫语义：update 的 columns 引用比较依赖此行为）。
+   */
+  private normalizeColumnsOrder(columns: Column<T>[]): Column<T>[] {
+    let needSort = false;
+    let prevRank = -1;
+    for (const c of columns) {
+      const r = c.fixed === "left" ? 0 : c.fixed === "right" ? 2 : 1;
+      if (r < prevRank) {
+        needSort = true;
+        break;
+      }
+      prevRank = r;
+    }
+    if (!needSort) return columns;
+
+    const rank = (c: Column<T>) => (c.fixed === "left" ? 0 : c.fixed === "right" ? 2 : 1);
+    return [...columns].sort((a, b) => rank(a) - rank(b));
   }
 
   setTheme(theme: Partial<TableTheme>) {

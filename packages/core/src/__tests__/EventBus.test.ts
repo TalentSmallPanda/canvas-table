@@ -20,7 +20,14 @@ describe("EventBus", () => {
     bus.on("cell:click", a);
     bus.on("cell:click", b);
 
-    bus.emit("cell:click", { rowIndex: 0, colIndex: 0, row: {}, column: { key: "id", title: "ID", width: 10 } });
+    bus.emit("cell:click", {
+      rowIndex: 0,
+      colIndex: 0,
+      row: {},
+      column: { key: "id", title: "ID", width: 10 },
+      area: null,
+      cellRect: { x: 0, y: 0, width: 0, height: 0 },
+    });
 
     expect(a).toHaveBeenCalledTimes(1);
     expect(b).toHaveBeenCalledTimes(1);
