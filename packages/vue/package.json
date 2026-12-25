@@ -1,6 +1,6 @@
 {
   "name": "canvas-table-vue",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Canvas Table Vue adapter - high-performance canvas table for Vue",
   "type": "module",
   "types": "./src/index.ts",
