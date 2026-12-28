@@ -1,10 +1,18 @@
 import { defineConfig } from "vitepress";
 import { vitepressDemoPlugin } from "vitepress-demo-plugin/markdown";
 import react from "@vitejs/plugin-react";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// 读取 demo 共用的 const.ts 内容，注入到在线沙箱（StackBlitz/CodeSandbox）中，
+// 因为插件只复制单个 demo 文件，不会解析 demo 内部的相对 import（如 ../const）。
+const demoConst = fs.readFileSync(
+  path.resolve(__dirname, "../../../examples/react-demo/src/const.ts"),
+  "utf-8"
+);
 
 /**
  * @type {import('vitepress').UserConfig<import('vitepress').DefaultTheme.Config>}
@@ -89,7 +97,18 @@ export default defineConfig({
   // Markdown 配置：注册 demo 插件
   markdown: {
     config(md) {
-      md.use(vitepressDemoPlugin);
+      md.use(vitepressDemoPlugin, {
+        // 开启在线沙箱跳转按钮（StackBlitz / CodeSandbox）
+        stackblitz: {
+          show: true,
+          // 注入 demo 共用的 const.ts，解决沙箱里 ../const 找不到模块的问题
+          templates: [{ scope: "global", files: { "const.ts": demoConst } }],
+        },
+        codesandbox: {
+          show: true,
+          templates: [{ scope: "global", files: { "const.ts": demoConst } }],
+        },
+      });
     },
   },
 
