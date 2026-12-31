@@ -28,7 +28,7 @@ export interface PainterContext<T extends Record<string, any>> {
   rendererRegistry: RendererRegistry;
   /** 总表头高度 */
   totalHeaderHeight: number;
-  /** 合计行数据（固定底部） */
+  /** 合计行数据（固定底部）：受控 summaryRow 优先，否则用引擎自动聚合的 computedSummaryRow */
   summaryRow: Record<string, any> | null;
 
   // ---- 工具方法 ----

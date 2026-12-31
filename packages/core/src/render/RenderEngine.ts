@@ -259,6 +259,13 @@ export class RenderEngine<T extends Record<string, any>> {
       this.scheduleRender();
       return;
     }
+
+    // 合计行（受控 summaryRow 或自动聚合 computedSummaryRow，绘制在 overlay 层）
+    if (keySet.has("summaryRow") || keySet.has("computedSummaryRow")) {
+      this.layerManager.markDirty("overlay");
+      this.scheduleRender();
+      return;
+    }
   }
 
   // ============================================================
@@ -405,9 +412,12 @@ export class RenderEngine<T extends Record<string, any>> {
       enumerable: true,
     });
 
-    // 用 getter 让 summaryRow 始终反映最新值
+    // 用 getter 让 summaryRow 始终反映最新值（受控 summaryRow 优先，否则用自动聚合的 computedSummaryRow）
     Object.defineProperty(pc, "summaryRow", {
-      get: () => this.store.getState().summaryRow,
+      get: () => {
+        const state = this.store.getState();
+        return state.summaryRow ?? state.computedSummaryRow;
+      },
       enumerable: true,
     });
 

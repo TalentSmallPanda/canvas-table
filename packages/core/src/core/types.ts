@@ -30,7 +30,7 @@ export interface Column<T = any> {
   cellStyle?: (value: any, row: T, rowIndex: number, colIndex: number) => CellStyle | undefined;
   /** 是否可筛选 */
   filterable?: boolean;
-  /** 筛选器类型 */
+  /** 筛选器类型（number/date 为范围筛选，双框 min/max） */
   filterType?: "text" | "select" | "number" | "date" | "custom";
   /** 筛选选项（用于 select 类型） */
   filterOptions?: { label: string; value: any }[];
@@ -61,6 +61,15 @@ export interface Column<T = any> {
    * 内置 checkbox 区域（renderer: "checkbox"）由库自动注入，id 为 "checkbox"。
    */
   cellHitAreas?: (props: CellHitAreaProps<T>) => HeaderHitArea[];
+  /**
+   * 自动聚合：声明后合计行自动计算该列的聚合值（基于筛选/排序后的可见数据）。
+   * - 内置聚合："sum" | "avg" | "max" | "min" | "count"
+   * - 自定义聚合：(rows, column) => value，rows 为当前 processedData（所见即所合）
+   *
+   * 与外部传入的 summaryRow（受控）独立：两者同时存在时受控 summaryRow 优先。
+   * 聚合使用行原始值（与排序语义一致，不受 valueFormatter 影响）。
+   */
+  summary?: "sum" | "avg" | "max" | "min" | "count" | ((rows: T[], column: Column<T>) => any);
 }
 
 /** 自定义表头命中区域（相对单元格左上角的矩形） */
@@ -198,7 +207,10 @@ export interface TableState<T = any> {
   mergedCells: MergeCell[];
 
   // 合计行
+  /** 受控合计行：外部传入，优先级高于 computedSummaryRow */
   summaryRow: Record<string, any> | null;
+  /** 引擎自动聚合的合计行：列声明 summary 时基于 processedData（筛选/排序后可见数据）自动计算 */
+  computedSummaryRow: Record<string, any> | null;
 }
 
 // ============ 筛选器配置 ============

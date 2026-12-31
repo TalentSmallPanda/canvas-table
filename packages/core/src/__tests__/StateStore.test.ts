@@ -88,6 +88,53 @@ describe("StateStore", () => {
     expect(store.getState().processedData.map((r) => r.name)).toEqual(["Alice"]);
   });
 
+  it("自动聚合：列声明 summary 时基于 processedData 计算 computedSummaryRow", () => {
+    const { store } = createStore();
+    const cols: Column<Row>[] = [
+      { key: "id", title: "ID", width: 80 },
+      { key: "age", title: "年龄", width: 80, summary: "sum" },
+    ];
+    store.dispatch({ type: "SET_DATA", data: DATA });
+    store.dispatch({ type: "SET_COLUMNS", columns: cols });
+
+    // 30 + 25 + 35 = 90
+    expect(store.getState().computedSummaryRow).toEqual({ age: 90 });
+  });
+
+  it("自动聚合：筛选后基于可见数据重算（所见即所合）", () => {
+    const { store } = createStore();
+    const cols: Column<Row>[] = [
+      { key: "id", title: "ID", width: 80 },
+      { key: "age", title: "年龄", width: 80, summary: "sum" },
+    ];
+    store.dispatch({ type: "SET_DATA", data: DATA });
+    store.dispatch({ type: "SET_COLUMNS", columns: cols });
+
+    // 筛选后只剩 Alice(25)
+    store.dispatch({ type: "SET_FILTER", key: "name", value: "ali" });
+    expect(store.getState().computedSummaryRow).toEqual({ age: 25 });
+  });
+
+  it("自动聚合：支持 avg/max/min/count 与自定义函数", () => {
+    const { store } = createStore();
+    const cols: Column<Row>[] = [
+      { key: "id", title: "ID", width: 80, summary: "count" },
+      { key: "age", title: "年龄", width: 80, summary: (rows) => Math.max(...rows.map((r) => r.age)) },
+    ];
+    store.dispatch({ type: "SET_DATA", data: DATA });
+    store.dispatch({ type: "SET_COLUMNS", columns: cols });
+
+    expect(store.getState().computedSummaryRow).toEqual({ id: 3, age: 35 });
+  });
+
+  it("自动聚合：无列声明 summary 时 computedSummaryRow 为 null", () => {
+    const { store } = createStore();
+    store.dispatch({ type: "SET_DATA", data: DATA });
+    store.dispatch({ type: "SET_COLUMNS", columns: COLS });
+
+    expect(store.getState().computedSummaryRow).toBeNull();
+  });
+
   it("SET_FILTER 数字走 EQUAL 精确匹配", () => {
     const { store } = createStore();
     store.dispatch({ type: "SET_DATA", data: DATA });
@@ -109,6 +156,48 @@ describe("StateStore", () => {
         .processedData.map((r) => r.name)
         .sort()
     ).toEqual(["Alice", "Bob"]);
+  });
+
+  it("SET_FILTER number 走 BETWEEN 闭区间", () => {
+    const { store } = createStore();
+    const cols: Column<Row>[] = [
+      { key: "id", title: "ID", width: 80 },
+      { key: "age", title: "年龄", width: 80, filterType: "number" },
+    ];
+    store.dispatch({ type: "SET_DATA", data: DATA });
+    store.dispatch({ type: "SET_COLUMNS", columns: cols });
+
+    // [25, 30] 闭区间：Alice(25) + Charlie(30)
+    store.dispatch({ type: "SET_FILTER", key: "age", value: [25, 30] });
+    expect(
+      store
+        .getState()
+        .processedData.map((r) => r.name)
+        .sort()
+    ).toEqual(["Alice", "Charlie"]);
+  });
+
+  it("SET_FILTER number 单边补全（只填 min 或 max）", () => {
+    const { store } = createStore();
+    const cols: Column<Row>[] = [
+      { key: "id", title: "ID", width: 80 },
+      { key: "age", title: "年龄", width: 80, filterType: "number" },
+    ];
+    store.dispatch({ type: "SET_DATA", data: DATA });
+    store.dispatch({ type: "SET_COLUMNS", columns: cols });
+
+    // 只填 min=30 → >= 30：Charlie(30) + Bob(35)
+    store.dispatch({ type: "SET_FILTER", key: "age", value: [30, undefined] });
+    expect(
+      store
+        .getState()
+        .processedData.map((r) => r.name)
+        .sort()
+    ).toEqual(["Bob", "Charlie"]);
+
+    // 只填 max=25 → <= 25：Alice(25)
+    store.dispatch({ type: "SET_FILTER", key: "age", value: [undefined, 25] });
+    expect(store.getState().processedData.map((r) => r.name)).toEqual(["Alice"]);
   });
 
   it("空值筛选条件被忽略（不过滤）", () => {
@@ -265,7 +354,7 @@ describe("StateStore", () => {
     store.dispatch({ type: "SET_DATA", data: DATA });
 
     expect(handler).toHaveBeenCalledTimes(1);
-    expect(handler.mock.calls[0][0].changedKeys).toEqual(["rawData", "processedData"]);
+    expect(handler.mock.calls[0][0].changedKeys).toEqual(["rawData", "processedData", "computedSummaryRow"]);
   });
 
   it("SET_HOVER 值未变化时不通知", () => {

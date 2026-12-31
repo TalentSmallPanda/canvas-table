@@ -42,7 +42,7 @@ const columns: Column<Employee>[] = [
   {
     key: "age",
     title: "年龄",
-    width: 100,
+    width: 120,
     align: "center",
     filterable: true,
     filterType: "number",
@@ -106,7 +106,7 @@ const columns: Column<Employee>[] = [
   {
     key: "joinDate",
     title: "入职日期",
-    width: 120,
+    width: 150,
     align: "center",
     filterable: true,
     filterType: "date",
@@ -151,9 +151,9 @@ function handleFilterChange(filters: Record<string, any>) {
 
 <template>
   <div>
-    <h3 style="padding: 6px 0; margin: 0">🔍 筛选功能演示 — 支持文本/数字/下拉筛选</h3>
+    <h3 style="padding: 6px 0; margin: 0">🔍 筛选功能演示 — 支持文本/数字/下拉/范围筛选</h3>
     <p style="color: #666; font-size: 13px; margin: 4px 0 8px">
-      功能：在表头下方添加筛选行，支持多种筛选类型
+      功能：在表头下方添加筛选行，支持多种筛选类型（年龄/入职日期为范围筛选）
       <Tag color="blue" style="margin-left: 8px">当前筛选条件数：{{ filterCount }}</Tag>
       <Tag color="green" style="margin-left: 4px">总数据：{{ data.length }}</Tag>
     </p>

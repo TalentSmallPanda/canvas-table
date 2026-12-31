@@ -73,6 +73,7 @@ export class StateStore<T extends Record<string, any>> {
       scroll: { scrollTop: 0, scrollLeft: 0, clientWidth: 0, clientHeight: 0 },
       mergedCells: [],
       summaryRow: null,
+      computedSummaryRow: null,
     };
   }
 
@@ -135,13 +136,15 @@ export class StateStore<T extends Record<string, any>> {
       case "SET_DATA": {
         s.rawData = action.data;
         s.processedData = this.computeProcessedData();
-        changed.push("rawData", "processedData");
+        changed.push("rawData", "processedData", "computedSummaryRow");
         break;
       }
 
       case "SET_COLUMNS": {
         s.columns = action.columns;
-        changed.push("columns");
+        // 列变化可能增删 summary 声明，重算自动聚合
+        s.computedSummaryRow = this.computeSummaryRow(s.processedData);
+        changed.push("columns", "computedSummaryRow");
         break;
       }
 
@@ -149,14 +152,14 @@ export class StateStore<T extends Record<string, any>> {
         s.sortKey = action.key;
         s.sortDir = action.dir;
         s.processedData = this.computeProcessedData();
-        changed.push("sortKey", "sortDir", "processedData");
+        changed.push("sortKey", "sortDir", "processedData", "computedSummaryRow");
         break;
       }
 
       case "SET_FILTER": {
         s.filters = { ...s.filters, [action.key]: action.value };
         s.processedData = this.computeProcessedData();
-        changed.push("filters", "processedData");
+        changed.push("filters", "processedData", "computedSummaryRow");
         break;
       }
 
@@ -169,14 +172,14 @@ export class StateStore<T extends Record<string, any>> {
           s.filters = {};
         }
         s.processedData = this.computeProcessedData();
-        changed.push("filters", "processedData");
+        changed.push("filters", "processedData", "computedSummaryRow");
         break;
       }
 
       case "CLEAR_ALL_FILTER": {
         s.filters = {};
         s.processedData = this.computeProcessedData();
-        changed.push("filters", "processedData");
+        changed.push("filters", "processedData", "computedSummaryRow");
         break;
       }
 
@@ -305,7 +308,7 @@ export class StateStore<T extends Record<string, any>> {
         }
         s.expandedRowKeys = next;
         s.processedData = this.computeProcessedData();
-        changed.push("expandedRowKeys", "processedData");
+        changed.push("expandedRowKeys", "processedData", "computedSummaryRow");
         break;
       }
 
@@ -383,13 +386,81 @@ export class StateStore<T extends Record<string, any>> {
 
   // ======== 计算加工数据 ========
   /**
-   * 执行数据管线：语义处理器（插件接管 或 内置平铺筛选排序）。
-   * processedData 只在此处写入，通知只由 dispatch/notifyChange 发出。
+   * 执行数据管线：语义处理器（插件接管 或 内置平铺筛选排序）+ 自动聚合。
+   * processedData / computedSummaryRow 只在此处写入，通知只由 dispatch/notifyChange 发出。
    */
   private computeProcessedData(): T[] {
     const semantic =
       this.semanticProcessor ?? ((data: T[], state: TableState<T>) => this.applyFilterAndSort(data, state));
-    return semantic(this.state.rawData.slice(), this.state);
+    const result = semantic(this.state.rawData.slice(), this.state);
+    // 自动聚合：基于筛选/排序后的可见数据（所见即所合），挂在管线末尾覆盖所有触发场景
+    this.state.computedSummaryRow = this.computeSummaryRow(result);
+    return result;
+  }
+
+  /**
+   * 计算自动聚合合计行：收集声明了 summary 的列，基于 rows（processedData）聚合。
+   * 使用行原始值（与排序语义一致，不受 valueFormatter/valueGetter 影响）。
+   *
+   * 性能：单次行遍历完成所有数值列聚合（行 × 聚合列 次取值），
+   * 无逐列 map 产生的中间数组；无任何列声明 summary 时返回 null。
+   */
+  private computeSummaryRow(rows: T[]): Record<string, any> | null {
+    const columns = this.state.columns;
+
+    // 1. 收集聚合列（列数远小于行数，此遍历开销可忽略）；
+    //    count 与自定义函数不依赖逐行累加，直接得出
+    const numericCols: { key: string; mode: "sum" | "avg" | "max" | "min" }[] = [];
+    const result: Record<string, any> = {};
+    let hasSummary = false;
+
+    for (const col of columns) {
+      const mode = col.summary;
+      if (mode === undefined) continue;
+      hasSummary = true;
+      const key = col.key as string;
+
+      if (mode === "count") {
+        result[key] = rows.length;
+      } else if (typeof mode === "function") {
+        result[key] = mode(rows, col);
+      } else {
+        numericCols.push({ key, mode });
+        if (mode === "max") {
+          result[key] = rows.length === 0 ? 0 : -Infinity;
+        } else if (mode === "min") {
+          result[key] = rows.length === 0 ? 0 : Infinity;
+        } else {
+          result[key] = 0; // sum / avg 共用累加器
+        }
+      }
+    }
+
+    if (!hasSummary) return null;
+
+    // 2. 单次行遍历：每个单元格只取值一次；NaN 跳过（对 sum/avg 等价于加 0）
+    for (const row of rows) {
+      for (const { key, mode } of numericCols) {
+        const n = Number(row[key as keyof T]);
+        if (Number.isNaN(n)) continue;
+        if (mode === "max") {
+          if (n > (result[key] as number)) result[key] = n;
+        } else if (mode === "min") {
+          if (n < (result[key] as number)) result[key] = n;
+        } else {
+          result[key] = (result[key] as number) + n;
+        }
+      }
+    }
+
+    // 3. 收尾：avg 除以行数
+    for (const { key, mode } of numericCols) {
+      if (mode === "avg") {
+        result[key] = rows.length === 0 ? 0 : (result[key] as number) / rows.length;
+      }
+    }
+
+    return result;
   }
 
   /**
@@ -416,6 +487,13 @@ export class StateStore<T extends Record<string, any>> {
               operator: Operator.EQUAL,
               compare: (itemValue: any, value: any, item: T) => filterFn(itemValue, value, item),
             };
+          }
+          // 数字/日期筛选（number/date）→ BETWEEN 范围查询（两元素 [min, max] 闭区间，单边自动补全）
+          if (col?.filterType === "number" || col?.filterType === "date") {
+            const range = Array.isArray(filterValue) ? filterValue : [filterValue, filterValue];
+            const min = range[0] === undefined || range[0] === null || range[0] === "" ? -Infinity : range[0];
+            const max = range[1] === undefined || range[1] === null || range[1] === "" ? Infinity : range[1];
+            return { field: key as keyof T, operator: Operator.BETWEEN, value: [min, max] };
           }
           // 数组 → IN
           if (Array.isArray(filterValue)) {

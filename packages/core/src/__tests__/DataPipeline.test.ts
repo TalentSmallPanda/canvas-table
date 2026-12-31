@@ -253,7 +253,7 @@ describe("StateStore 数据管线：通知行为", () => {
     store.dispatch({ type: "TOGGLE_EXPAND", rowKey: 1 });
 
     // 只有一次通知，且 processedData 与 expandedRowKeys 同批变更
-    expect(notifications).toEqual([["expandedRowKeys", "processedData"]]);
+    expect(notifications).toEqual([["expandedRowKeys", "processedData", "computedSummaryRow"]]);
   });
 
   it("语义注册/取消本身不触发通知（数据未变）", () => {

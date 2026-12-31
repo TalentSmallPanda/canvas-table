@@ -265,10 +265,15 @@ export class TableCore<T extends Record<string, any>> {
     if (props.mergedCells !== undefined) {
       this.renderEngine.setMergedCells(props.mergedCells);
     }
-    this.store.dispatch({
-      type: "SET_SUMMARY_ROW",
-      summaryRow: props.summaryRow ?? null,
-    });
+    // 引用守卫：归一化后与当前值比较，未变时跳过，避免每次 update 都产生冗余通知。
+    // 注意 undefined 语义是"清除"（归一化为 null），不能跳过。
+    const nextSummaryRow = props.summaryRow ?? null;
+    if (nextSummaryRow !== state.summaryRow) {
+      this.store.dispatch({
+        type: "SET_SUMMARY_ROW",
+        summaryRow: nextSummaryRow,
+      });
+    }
   }
 
   on<K extends TableEventType>(type: K, handler: (payload: TableEventPayload[K]) => void): () => void {

@@ -206,7 +206,10 @@ export class OverlayPainter<T extends Record<string, any>> {
     layout: ColumnLayout,
     scroll: ScrollState
   ) {
-    const { summaryRow, columns } = state;
+    const { columns } = state;
+    // 有效合计行：受控 summaryRow 优先，否则用引擎自动聚合的 computedSummaryRow
+    // （必须走 PainterContext 的 getter，直接解构 state.summaryRow 会漏掉自动聚合结果）
+    const summaryRow = this.pc.summaryRow;
     if (!summaryRow) return;
 
     const { theme } = this.pc;

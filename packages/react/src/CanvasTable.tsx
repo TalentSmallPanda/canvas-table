@@ -305,7 +305,7 @@ export function CanvasTable<T extends Record<string, any>>(props: CanvasTablePro
     dom.mount(container);
     domRef.current = dom;
 
-    // 绑定滚动：同步筛选行中间列的 transform（直接 DOM 操作，零延迟）
+    // 绑定滚动：同步筛选行中间列的 transform + 固定列阴影显隐（直接 DOM 操作，零延迟）
     const scrollContainer = dom.getScrollContainer();
     const onScroll = () => {
       if (!scrollContainer || !filterRowRef.current) return;
@@ -313,8 +313,24 @@ export function CanvasTable<T extends Record<string, any>>(props: CanvasTablePro
       if (middle instanceof HTMLElement) {
         middle.style.transform = `translateX(${-scrollContainer.scrollLeft}px)`;
       }
+      // 固定列阴影显隐（与 canvas drawFixedColumnShadows 条件一致）
+      const { scrollLeft, clientWidth } = scrollContainer;
+      // 实时取列宽（core 稳定且始终最新，避免闭包捕获过期 state）
+      const totalWidth = core.getState().columns.reduce((sum, col) => sum + (col.width || 0), 0);
+      const hasHScroll = totalWidth > clientWidth;
+      const maxScrollLeft = totalWidth - clientWidth;
+      const leftShadow = filterRowRef.current.querySelector("[data-filter-shadow='left']");
+      const rightShadow = filterRowRef.current.querySelector("[data-filter-shadow='right']");
+      if (leftShadow instanceof HTMLElement) {
+        leftShadow.style.opacity = hasHScroll && scrollLeft > 0 ? "1" : "0";
+      }
+      if (rightShadow instanceof HTMLElement) {
+        rightShadow.style.opacity = hasHScroll && scrollLeft < maxScrollLeft ? "1" : "0";
+      }
     };
     scrollContainer?.addEventListener("scroll", onScroll);
+    // 初始同步一次（挂载时 scrollLeft 可能非 0）
+    onScroll();
 
     return () => {
       scrollContainer?.removeEventListener("scroll", onScroll);

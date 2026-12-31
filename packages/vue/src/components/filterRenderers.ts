@@ -55,28 +55,76 @@ function SelectFilter({ column, value, onChange }: FilterCellProps) {
   );
 }
 
-/** 数字筛选：<input type="number"> */
+/** 范围筛选容器样式 */
+const rangeStyle = {
+  display: "flex",
+  alignItems: "center",
+  gap: "2px",
+  width: "100%",
+} as const;
+
+/** 范围筛选输入框样式（更窄，两个并排） */
+const rangeInputStyle = {
+  ...inputStyle,
+  width: "100%",
+  minWidth: "0",
+  padding: "0 4px",
+} as const;
+
+/** 范围分隔符样式 */
+const rangeSepStyle = {
+  flexShrink: "0",
+  color: "#999",
+  fontSize: "12px",
+  lineHeight: "24px",
+} as const;
+
+/** 数字筛选（范围）：两个 number 框，onChange 传 [min, max]（空值用 undefined 占位） */
 function NumberFilter({ value, onChange }: FilterCellProps) {
-  return h("input", {
-    type: "number",
-    placeholder: "请输入数字",
-    value: value === undefined || value === null ? "" : String(value),
-    style: inputStyle,
-    onInput: (e: Event) => {
-      const v = (e.target as HTMLInputElement).value;
-      onChange(v === "" ? undefined : Number(v));
-    },
-  });
+  const range = Array.isArray(value) ? value : [];
+  return h("div", { style: rangeStyle }, [
+    h("input", {
+      type: "number",
+      placeholder: "最小",
+      value: range[0] ?? "",
+      style: rangeInputStyle,
+      onInput: (e: Event) => {
+        const v = (e.target as HTMLInputElement).value;
+        onChange([v === "" ? undefined : Number(v), range[1]]);
+      },
+    }),
+    h("span", { style: rangeSepStyle }, "~"),
+    h("input", {
+      type: "number",
+      placeholder: "最大",
+      value: range[1] ?? "",
+      style: rangeInputStyle,
+      onInput: (e: Event) => {
+        const v = (e.target as HTMLInputElement).value;
+        onChange([range[0], v === "" ? undefined : Number(v)]);
+      },
+    }),
+  ]);
 }
 
-/** 日期筛选：<input type="date"> */
+/** 日期筛选（范围）：两个 date 框，onChange 传 [min, max]（空值用 undefined 占位） */
 function DateFilter({ value, onChange }: FilterCellProps) {
-  return h("input", {
-    type: "date",
-    value: value || "",
-    style: inputStyle,
-    onChange: (e: Event) => onChange((e.target as HTMLInputElement).value || undefined),
-  });
+  const range = Array.isArray(value) ? value : [];
+  return h("div", { style: rangeStyle }, [
+    h("input", {
+      type: "date",
+      value: range[0] ?? "",
+      style: rangeInputStyle,
+      onChange: (e: Event) => onChange([(e.target as HTMLInputElement).value || undefined, range[1]]),
+    }),
+    h("span", { style: rangeSepStyle }, "~"),
+    h("input", {
+      type: "date",
+      value: range[1] ?? "",
+      style: rangeInputStyle,
+      onChange: (e: Event) => onChange([range[0], (e.target as HTMLInputElement).value || undefined]),
+    }),
+  ]);
 }
 
 /** 默认筛选控件注册表（原生 HTML 控件，零依赖） */

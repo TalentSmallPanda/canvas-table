@@ -184,7 +184,7 @@ export class TableDOM<T extends Record<string, any>> {
     // 用 layoutHelper.totalHeaderHeight（含筛选行高度），确保最后一行能完整滚动到视口内
     const headerH = this.core.renderEngine.getLayoutHelper().totalHeaderHeight;
     let totalHeight = state.processedData.length * this.theme.rowHeight + headerH;
-    if (state.summaryRow) {
+    if (state.summaryRow || state.computedSummaryRow) {
       totalHeight += this.theme.rowHeight;
     }
     this.spacer.style.width = `${Math.max(totalWidth, 1)}px`;
